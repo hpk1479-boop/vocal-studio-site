@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>발성 스케일 연습 · 김화평의 보컬스튜디오</title>
+  <meta name="description" content="스케일과 음역을 고르면 피아노가 자동으로 연주해 주는 무료 발성 연습 도구">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="발성 스케일 연습 · 김화평의 보컬스튜디오">
+  <meta property="og:description" content="스케일과 음역을 고르면 피아노가 자동으로 연주해 주는 무료 발성 연습 도구">
+  <meta name="theme-color" content="#221f47">
+  <link rel="stylesheet" href="./css/brand.css">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="logo" href="../">김화평의 <em>보컬</em>스튜디오</a>
+      <button id="open-settings" class="quiet-btn" type="button">설정</button>
+    </header>
+    <h1 class="title">발성 스케일 연습</h1>
+
+    <div class="stage">
+      <div id="keyboard" class="keyboard" aria-hidden="true"></div>
+      <div id="mini-keyboard" class="mini" role="slider" tabindex="0" aria-label="보이는 건반 위치" aria-valuemin="0"></div>
+    </div>
+
+    <div class="desk">
+      <section class="now" aria-label="연주">
+        <span id="start-note" class="start-note"></span>
+        <div class="now-text">
+          <p class="top-note">이번 최고음 <strong id="top-note"></strong></p>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+          <p id="now-scale" class="now-scale"></p>
+        </div>
+        <button id="play" class="btn play" type="button">
+          <span class="face" data-face="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17L20.5 12z" fill="currentColor"/></svg>재생</span>
+          <span class="face" data-face="stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z" fill="currentColor"/></svg>정지</span>
+        </button>
+      </section>
+
+      <section class="controls" aria-label="연습 설정">
+        <div id="scales" class="scales" role="group" aria-label="스케일"></div>
+
+        <div class="field">
+          <label class="field-label" for="low">최저음</label>
+          <select id="low" class="select"></select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="high">최고음</label>
+          <select id="high" class="select"></select>
+        </div>
+
+        <div class="field field-direction">
+          <span class="field-label" id="direction-label">방향</span>
+          <div class="segmented" role="group" aria-labelledby="direction-label">
+            <button type="button" data-direction="up">상향</button>
+            <button type="button" data-direction="down">하향</button>
+            <button type="button" data-direction="auto">자동</button>
+          </div>
+        </div>
+
+        <div class="field field-slider">
+          <div class="field-label"><label for="speed">속도</label><output id="speed-value" for="speed"></output></div>
+          <input id="speed" class="slider" type="range" min="1" max="10" step="0.5">
+        </div>
+
+        <div class="field field-slider">
+          <div class="field-label"><label for="volume">볼륨</label><output id="volume-value" for="volume"></output></div>
+          <input id="volume" class="slider" type="range" min="0" max="150" step="5">
+        </div>
+      </section>
+    </div>
+
+    <div class="foot">
+    <details class="help">
+      <summary>처음이세요?</summary>
+      <div class="help-body">
+        <p>스케일을 고르면 그 스케일의 기본 음역이 들어갑니다. 최저음과 최고음은 그때그때 바꿀 수 있고, 기본 음역은 맨 위의 "설정"에서 바꿉니다. 재생을 누르면 피아노가 같은 패턴을 반복해서 연주합니다. 상향은 낮은 음에서 시작해 반음씩 올라가고, 하향은 높은 음에서 시작해 반음씩 내려옵니다. 자동은 최저음에서 올라가다가 최고음에 닿으면 하향으로 바뀌어 다시 내려옵니다. 속도는 1초에 치는 음의 개수입니다. 아래 계이름에서 "도"는 시작음입니다. 매번 시작음의 도·미·솔 화음을 먼저 함께 쳐서 길게 울리고, 한 박 뒤에 스케일을 연주하고, 한 박 쉬고 반음 위로 넘어갑니다.</p>
+        <p>건반을 누르면 그 음이 피아노처럼 울립니다(누르고 있는 동안 이어지고, 떼면 사라집니다). 아래 작은 건반을 좌우로 끌면 다른 음역의 건반이 보입니다. 스케일이 연주되는 중에 건반을 누르면 그 음이 새 시작음이 되어, 거기서부터 같은 스케일을 이어서 연주합니다. 최저음·최고음 범위에서 패턴이 끝까지 들어가는 음만 새 시작음이 됩니다. 연주되는 중에 스케일을 바꾸면 그 스케일의 기본 음역으로 바로 다시 시작합니다.</p>
+        <ul>
+          <li><strong>5톤 스케일</strong> 도레미파솔파미레도</li>
+          <li><strong>9도 스케일</strong> 도레미파솔라시도레도시라솔파미레도</li>
+          <li><strong>1.5 스케일</strong> 도미솔도미솔 파레시솔파레도 (높은 솔까지 올라갔다가 내려옵니다)</li>
+          <li><strong>옥타브 리핏 스케일</strong> 도미솔 높은 도 4번 솔미도</li>
+        </ul>
+      </div>
+    </details>
+
+    <a class="trial" href="https://naver.me/xga7z0Af" rel="noopener">첫 레슨 1:1 무료체험 신청</a>
+    <small class="credit">Piano samples: Salamander Grand Piano by Alexander Holm (CC BY 3.0)</small>
+    </div>
+  </main>
+
+  <dialog id="settings" class="settings" aria-labelledby="settings-title">
+    <form>
+      <h2 id="settings-title" class="settings-title">설정</h2>
+      <h3 class="settings-section">스케일별 기본 음역</h3>
+      <p class="settings-note">스케일을 고르면 여기서 정한 최저음과 최고음으로 바뀝니다. 이 브라우저에 저장됩니다.</p>
+      <div class="range-head" aria-hidden="true"><span></span><span>최저음</span><span>최고음</span></div>
+      <div class="range-rows"></div>
+      <div class="settings-actions">
+        <button class="quiet-btn settings-reset" type="button" data-settings="reset">처음 값으로</button>
+        <button class="quiet-btn" type="button" data-settings="cancel">취소</button>
+        <button class="btn" type="submit" data-settings="save">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

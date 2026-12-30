@@ -1,0 +1,107 @@
+/* What the homepage and the practice tool share: the typeface, the colours, the button and the look of the piano keys.
+   It lives in practice/ because the tool can be published without the homepage. */
+
+/* Paperlogy (SIL Open Font License), the wide heavy gothic closest to the studio's blog images */
+@font-face {
+  font-family: "Paperlogy";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/Paperlogy-4Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Paperlogy";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../assets/fonts/Paperlogy-5Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Paperlogy";
+  font-weight: 600;
+  font-display: swap;
+  src: url("../assets/fonts/Paperlogy-6SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Paperlogy";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../assets/fonts/Paperlogy-7Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Paperlogy";
+  font-weight: 800;
+  font-display: swap;
+  src: url("../assets/fonts/Paperlogy-8ExtraBold.woff2") format("woff2");
+}
+
+:root {
+  /* the studio's navy and yellow, as on the blog */
+  --navy: #221f47;
+  --navy-up: #322e63;
+  --navy-line: #4a4680;
+  --on-navy-soft: #c9c7de;
+  --yellow: #e8b33f; /* what to press, and what is chosen */
+  --sound: #7fb2ff; /* a note that is sounding */
+  --font: "Paperlogy", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+::selection { background: var(--yellow); color: var(--navy); }
+
+.logo {
+  display: inline-block;
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 44px;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.logo em { font-style: normal; color: var(--yellow); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--yellow);
+  color: var(--navy);
+  font: 700 1.125rem/1.2 var(--font);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.btn:hover { background: #f4c65f; }
+.btn:active { background: #d6a231; }
+.btn:disabled { background: var(--navy-line); color: var(--on-navy-soft); cursor: not-allowed; }
+
+/* piano keys, drawn by drawKeys in js/keyboard.js; the row they sit in is a positioned flex box */
+.key.white {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* the seam is the key's own border, not a gap: borders snap to whole device pixels, a gap between keys at fractional widths does not */
+  border-right: 1px solid #8e8c96;
+  border-radius: 0 0 4px 4px;
+  background: #f7f7f5;
+  box-shadow: inset 0 -7px 0 #d5d5d6;
+}
+.key.black {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  height: 61%;
+  border-radius: 0 0 3px 3px;
+  background: #17161d;
+  box-shadow: inset 0 -8px 0 #2f2e38, 0 3px 4px rgba(12, 11, 20, 0.35);
+}
+.key.white.active, .key.white.pressed { background: var(--sound); box-shadow: inset 0 -4px 0 #5a8fe0; }
+.key.black.active, .key.black.pressed { background: #3f78d6; box-shadow: inset 0 -5px 0 #2a5aae; }

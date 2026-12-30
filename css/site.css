@@ -1,0 +1,148 @@
+/* The homepage is one card on one screen: the name, the offer, who teaches, and two things to do.
+   No picture: type, one colour and room to breathe. The typeface and the navy come from practice/css/brand.css. */
+:root {
+  color-scheme: light;
+  --paper: #f6f5f1;
+  --ink: var(--navy);
+  --ink-soft: #5d5b72;
+  --pad: clamp(20px, 6vw, 32px);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--font);
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: rgba(34, 31, 71, 0.08);
+}
+
+h1, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.marks { position: absolute; width: 0; height: 0; }
+
+/* ---------- an upright screen: the words start at the top, the two buttons stand at the bottom, the spare room lies between ---------- */
+
+.card {
+  --rest: 290px; /* what the name, the line under the offer, the buttons and the gaps take of the height, apart from the gaps that grow with it */
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: clip;
+  padding: max(14px, env(safe-area-inset-top)) var(--pad) max(18px, env(safe-area-inset-bottom));
+}
+
+.name { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.03em; line-height: 44px; }
+
+h1 {
+  margin-top: clamp(10px, 6vh, 64px);
+  /* as wide as its widest line (3.54em) allows, as tall as three lines over the rest allow */
+  font-size: clamp(2.75rem, min((100vw - 2 * var(--pad)) / 3.62, (91vh - var(--rest)) / 3.24), 11rem);
+  font-size: clamp(2.75rem, min((100vw - 2 * var(--pad)) / 3.62, (91svh - var(--rest)) / 3.24), 11rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.lead { display: block; font-weight: 400; }
+.one { margin-left: -0.06em; } /* the figure 1 carries space on its left: bring it to the edge the other lines stand on */
+
+.who { margin-top: clamp(12px, 3vh, 30px); color: var(--ink-soft); font-size: 1.125rem; line-height: 1.5; }
+.who strong { color: var(--ink); font-weight: 600; }
+.together { white-space: nowrap; } /* when the line has to break, it breaks before this */
+
+.actions { display: grid; gap: 8px; align-self: end; margin-top: 20px; }
+
+.go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 0 22px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.25s var(--out), border-color 0.25s var(--out), color 0.25s var(--out);
+}
+.go.line { background: none; color: var(--ink); }
+.go svg { flex: none; width: 20px; height: 20px; transition: transform 0.35s var(--out); }
+.go:active { transform: translateY(1px); }
+
+@media (hover: hover) {
+  .go:hover { border-color: var(--navy-up); background: var(--navy-up); }
+  .go.line:hover { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+  .go:hover svg { transform: translateX(5px); }
+}
+
+/* a short screen (the Naver app's bars take room): keep both buttons on it */
+@media (max-height: 600px) {
+  .go { min-height: 50px; }
+}
+
+/* a tall phone: the words take a little more of the spare room */
+@media (max-width: 599px) and (min-height: 700px) {
+  .card { --rest: 340px; }
+  h1 { margin-top: 8vh; margin-top: 8svh; }
+  .who { margin-top: 4vh; margin-top: 4svh; font-size: 1.3125rem; }
+}
+
+/* an upright tablet: the two buttons side by side */
+@media (min-width: 600px) {
+  .actions { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .who { font-size: 1.375rem; }
+}
+
+/* ---------- a wide screen: the offer in two lines from edge to edge, the rest in one row under a rule ---------- */
+
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  .card {
+    --pad: clamp(24px, 5vw, 96px);
+    --rest: 300px;
+    grid-template: "name name" auto "offer offer" 1fr "who actions" auto / 1fr auto;
+    align-items: center;
+    padding: clamp(12px, 4vh, 44px) var(--pad) clamp(16px, 5vh, 56px);
+  }
+  .name { grid-area: name; }
+  /* the second line (5.02em) runs from one end of the rule to the other, unless the screen is too short for that */
+  h1 {
+    grid-area: offer;
+    align-self: end;
+    margin: 0 0 clamp(12px, 3.2vh, 32px);
+    padding-bottom: clamp(14px, 5.5vh, 64px);
+    border-bottom: 1px solid var(--ink);
+    font-size: clamp(3rem, min((100vw - 2 * var(--pad)) / 5.1, (100vh - var(--rest)) / 2.12), 26rem);
+    line-height: 1.06;
+  }
+  .upright-only { display: none; }
+  .who { grid-area: who; margin: 0; font-size: 1.0625rem; }
+  .actions { grid-area: actions; margin: 0; }
+  .go { min-width: clamp(168px, 21vw, 300px); }
+}
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) and (max-height: 480px) {
+  .card { --rest: 180px; }
+  .go { min-height: 48px; padding: 0 14px; font-size: 0.9375rem; }
+  .who { font-size: 0.9375rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  h1, .who, .actions { animation: rise 0.9s var(--out) both; }
+  .who, .actions { animation-delay: 0.08s; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
