@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
 # site-url:start
-Sitemap: https://hpk1479-boop.github.io/vocal-studio-site/sitemap.xml
+Sitemap: https://hvocal.github.io/sitemap.xml
 # site-url:end
