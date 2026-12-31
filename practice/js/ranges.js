@@ -11,6 +11,8 @@ const BUILT_IN = {
   nine: ['G3', 'D#5'],
   onehalf: ['G2', 'D#5'],
   repeat: ['G3', 'D#5'],
+  leap: ['A3', 'D5'],
+  reverse: ['A3', 'D5'],
 };
 
 const STORAGE_KEY = 'vocal-scale-ranges';

@@ -136,7 +136,8 @@ p { margin: 0; }
 .face svg { width: 24px; height: 24px; }
 
 .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 28px; align-content: space-between; }
-.scales { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* six buttons: three over three, and all in one row where there is room */
+.scales { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .scales button {
   display: grid;
   gap: 10px;
@@ -304,7 +305,8 @@ p { margin: 0; }
 
 @container (min-width: 720px) {
   .stage { --visible: 21; }
-  .scales { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .scales { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .scales button { padding-inline: 10px; }
   .controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .field-direction, .field-slider { grid-column: span 2; }
 }
@@ -315,6 +317,13 @@ p { margin: 0; }
   .play { min-height: 92px; }
   .controls { grid-template-columns: repeat(2, minmax(0, 0.55fr)) minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)); }
   .field-direction, .field-slider { grid-column: auto; }
+}
+
+/* beside the play button there is not yet room for six in a row */
+@container (min-width: 960px) and (max-width: 1179px) {
+  .scales { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .scales button { gap: 4px; padding: 8px 12px; }
+  .scales svg { height: 26px; }
 }
 
 /* a very wide window shows more keys instead of giant ones */

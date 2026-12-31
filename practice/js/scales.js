@@ -1,5 +1,5 @@
 export const SCALES = {
-  five: { id: 'five', label: '5톤 스케일', offsets: [0, 2, 4, 5, 7, 5, 4, 2, 0] },
+  five: { id: 'five', label: '5도 스케일', offsets: [0, 2, 4, 5, 7, 5, 4, 2, 0] },
   nine: {
     id: 'nine',
     label: '9도 스케일',
@@ -12,12 +12,24 @@ export const SCALES = {
   },
   repeat: {
     id: 'repeat',
-    label: '옥타브 리핏 스케일',
+    label: '리핏 스케일',
     offsets: [0, 4, 7, 12, 12, 12, 12, 7, 4, 0],
+  },
+  // do-sol-mi, high do-sol-mi, do: twice in a row, the do in the middle ends the first time and begins the second
+  leap: {
+    id: 'leap',
+    label: '브로큰 아르페지오',
+    offsets: [0, 7, 4, 12, 7, 4, 0, 7, 4, 12, 7, 4, 0],
+  },
+  // the only one that begins on its highest note
+  reverse: {
+    id: 'reverse',
+    label: '리버스 아르페지오',
+    offsets: [12, 7, 4, 0, 4, 7, 12, 7, 4, 0, 4, 7, 12, 7, 4, 0],
   },
 };
 
-export const SCALE_ORDER = ['five', 'nine', 'onehalf', 'repeat'];
+export const SCALE_ORDER = ['five', 'nine', 'onehalf', 'repeat', 'leap', 'reverse'];
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
