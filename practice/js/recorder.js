@@ -66,7 +66,7 @@ class Opening extends State {
       return;
     }
     if (rate === null) return; // given up meanwhile
-    const before = { take: recorder.take, state: this.back };
+    const before = { take: recorder.take, state: this.back, cursor: recorder.cursor };
     recorder.take = this.take ?? new Take(rate);
     recorder.go(new Recording(recorder, before));
   }
@@ -84,7 +84,7 @@ class Recording extends State {
   moving = true;
   isLive = true;
 
-  // before: what was there, { take, state }. It comes back when not a sound is recorded.
+  // before: what was there, { take, state, cursor }. It comes back when not a sound is recorded.
   constructor(recorder, before) {
     super(recorder);
     this.before = before;
@@ -117,11 +117,16 @@ class Recording extends State {
       return;
     }
     recorder.go(before.state, trouble, before.take);
+    if (before.take) recorder.moveTo(before.cursor);
   }
 
   record() { this.#rest(Held); }
 
-  stop() { this.#rest(Done); }
+  stop() {
+    this.#rest(Done);
+    const { recorder } = this;
+    if (recorder.take) recorder.moveTo(recorder.take.start);
+  }
 
   interrupt() { this.record(); }
 
@@ -148,14 +153,16 @@ class Held extends Resting {
 
   record() { this.recorder.go(new Opening(this.recorder, this, this.recorder.take)); }
 
-  stop() { this.recorder.go(new Done(this.recorder)); }
+  stop() { this.recorder.goToStart(new Done(this.recorder)); }
 }
 
 // the recording is finished: the next one takes its place
 class Done extends Resting {
-  buttons = { play: PLAY, record: face('record', '새로 녹음'), stop: null };
+  buttons = { play: PLAY, record: face('record', '새로 녹음'), stop: STOP };
 
   record() { this.recorder.go(new Opening(this.recorder, this, null)); }
+
+  stop() { this.recorder.goToStart(this); }
 }
 
 class Playing extends State {
@@ -190,10 +197,7 @@ class Playing extends State {
 
   play() { this.recorder.go(new Paused(this.recorder, this.rest)); }
 
-  stop() {
-    this.recorder.go(this.rest);
-    this.recorder.moveTo(this.recorder.take.start);
-  }
+  stop() { this.recorder.goToStart(this.rest); }
 
   drag(by) {
     this.play();
@@ -217,10 +221,7 @@ class Paused extends Resting {
 
   record() { this.rest.record(); }
 
-  stop() {
-    this.recorder.go(this.rest);
-    this.recorder.moveTo(this.recorder.take.start);
-  }
+  stop() { this.recorder.goToStart(this.rest); }
 }
 
 export class Recorder {
@@ -243,6 +244,12 @@ export class Recorder {
     }
     state.enter();
     if (this.state === state) this.onChange(state, trouble);
+  }
+
+  // what the stop button always does: the time goes back to zero
+  goToStart(state) {
+    this.go(state);
+    this.moveTo(this.take.start);
   }
 
   moveTo(time) { this.cursor = Math.min(Math.max(time, this.take.start), this.take.end); }

@@ -94,6 +94,7 @@ function nextFrame() {
 
 function tick() {
   if (!scene.isReady) return; // the page opened on the other tab: there is nothing to draw on yet
+  if (recorder.state.moving) nextFrame(); // first of all: should one picture fail, the ones after it still come
   const time = performance.now() / 1000;
   const elapsed = drawnAt === null ? 0 : Math.min(time - drawnAt, 0.1);
   recorder.tick(elapsed);
