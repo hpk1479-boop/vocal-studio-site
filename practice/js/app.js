@@ -3,10 +3,12 @@ import { Tabs } from './tabs.js';
 import { scaleTab } from './scale-tab.js';
 import { pitchTab } from './pitch-tab.js';
 import { bindFit } from './fit.js';
+import { fillHelp } from './help.js';
 
 const $ = (id) => document.getElementById(id);
 const app = document.querySelector('.app');
 
+fillHelp({ scales: $('scale-help'), minutes: $('kept-minutes') });
 const fit = bindFit(app, document.querySelector('.desk'));
 new Tabs(
   [

@@ -1,4 +1,4 @@
 Piano samples: Salamander Grand Piano by Alexander Holm
 License: Creative Commons Attribution 3.0 (CC BY 3.0) https://creativecommons.org/licenses/by/3.0/
 Files obtained from the Tone.js audio repository: https://github.com/Tonejs/audio (salamander folder)
-Only the samples C, D#, F#, A of octaves 2-5 and C6 are included.
+Only the samples C, D#, F#, A of octaves 2-5 and C6 are included, each cut to its first 8 seconds.

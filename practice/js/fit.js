@@ -50,7 +50,7 @@ export function bindFit(app, target) {
   };
   window.addEventListener('resize', schedule);
   window.addEventListener('orientationchange', schedule);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+  new ResizeObserver(schedule).observe(target); // the typeface arrived, or a message took another line
   apply();
-  return apply; // measure again, when what is on the page has changed
+  return apply; // for when it must be right before the next picture
 }

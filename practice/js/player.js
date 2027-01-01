@@ -1,5 +1,7 @@
 import { stepMidis, stepHold } from './sequence.js';
 
+const TICK = 100; // ms
+
 export function planBatch({ cursor, total, nextTime, now, lookahead, interval }) {
   if (cursor >= total) return { items: [], cursor, nextTime, done: true };
   // If the clock ran far ahead (frozen tab), restart timing from now instead of bursting.
@@ -19,76 +21,89 @@ export function lookaheadFor(visibilityState) {
   return visibilityState === 'hidden' ? 2.5 : 0.4;
 }
 
+// Plays steps on the piano a little ahead of time, so that a busy page does not make the notes late.
 export class Player {
-  constructor({ engine, ctx, lookahead = 2.5, onNote, onEnd }) {
-    this.engine = engine;
-    this.ctx = ctx;
-    this.lookahead = lookahead;
-    this.onNote = onNote;
-    this.onEnd = onEnd;
+  // piano: { now, noteOn(midi, when, duration), stopAll() }. onNote(step, when, length in seconds). onEnd()
+  constructor({ piano, onNote = () => {}, onEnd = () => {}, doc = document }) {
+    Object.assign(this, { piano, onNote, onEnd, doc });
     this.running = false;
     this.timer = null;
+    this.onVisibility = () => this.tick(); // top up the schedule right away when the page gets hidden
+    doc.addEventListener('visibilitychange', this.onVisibility);
   }
 
-  // getMore (optional): called when the steps run out; return more steps to carry straight on, or null to finish.
-  start(steps, getNotesPerSecond, getMore = null) {
+  // notesPerSecond(): the speed right now. more(): called when the steps run out; returns more steps to carry
+  // straight on, or null to finish.
+  start(steps, { notesPerSecond, more = () => null }) {
     this.stop();
-    this.steps = steps;
-    this.getMore = getMore;
-    this.getNotesPerSecond = getNotesPerSecond;
+    Object.assign(this, { steps, notesPerSecond, more });
     this.cursor = 0;
-    this.nextTime = this.ctx.currentTime + 0.05;
+    this.nextTime = this.piano.now + 0.05;
     this.endTime = null;
     this.running = true;
+    this.timer = setInterval(() => this.tick(), TICK);
     this.tick();
-    if (this.running) this.timer = setInterval(() => this.tick(), 100);
   }
 
   stop() {
     if (!this.running) return;
-    this.running = false;
-    clearInterval(this.timer);
-    this.timer = null;
-    this.engine.stopAll();
+    this.#finish();
+    this.piano.stopAll();
+  }
+
+  // stop for good
+  close() {
+    this.stop();
+    this.doc.removeEventListener('visibilitychange', this.onVisibility);
   }
 
   tick() {
     if (!this.running) return;
-    const now = this.ctx.currentTime;
-    if (this.endTime === null) {
-      const interval = 1 / this.getNotesPerSecond();
+    const { now } = this.piano;
+    this.#playUntil(now + lookaheadFor(this.doc.visibilityState), now);
+    if (this.endTime !== null && now >= this.endTime) {
+      this.#finish();
+      this.onEnd();
+    }
+  }
+
+  // Fills the window completely, over as many rounds as it takes: when the timer is slow, what is missing is a hole.
+  #playUntil(until, now) {
+    while (this.endTime === null && this.nextTime < until) {
+      const interval = 1 / this.notesPerSecond();
       const plan = planBatch({
         cursor: this.cursor,
         total: this.steps.length,
         nextTime: this.nextTime,
         now,
-        lookahead: this.lookahead,
+        lookahead: until - now,
         interval,
       });
-      for (const { index, time } of plan.items) {
-        const step = this.steps[index];
-        const midis = stepMidis(step);
-        if (midis.length === 0) continue; // a rest: its slot passes in silence
-        for (const midi of midis) this.engine.noteOn(midi, time, interval * stepHold(step));
-        this.onNote?.(step, time);
-      }
+      for (const { index, time } of plan.items) this.#playStep(this.steps[index], time, interval);
       this.cursor = plan.cursor;
       this.nextTime = plan.nextTime;
-      if (plan.done) {
-        const more = this.getMore?.();
-        if (more) {
-          this.steps = more; // timing carries on from nextTime, so there is no gap at the seam
-          this.cursor = 0;
-        } else {
-          this.endTime = plan.nextTime;
-        }
+      if (!plan.done || this.nextTime >= until) continue;
+      const next = this.more();
+      if (next) {
+        this.steps = next; // timing carries on from nextTime, so there is no gap at the seam
+        this.cursor = 0;
+      } else {
+        this.endTime = this.nextTime;
       }
     }
-    if (this.endTime !== null && now >= this.endTime) {
-      this.running = false;
-      clearInterval(this.timer);
-      this.timer = null;
-      this.onEnd?.();
-    }
+  }
+
+  #playStep(step, when, interval) {
+    const midis = stepMidis(step);
+    if (midis.length === 0) return; // a rest: its slot passes in silence
+    const length = interval * stepHold(step);
+    for (const midi of midis) this.piano.noteOn(midi, when, length);
+    this.onNote(step, when, length);
+  }
+
+  #finish() {
+    this.running = false;
+    clearInterval(this.timer);
+    this.timer = null;
   }
 }

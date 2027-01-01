@@ -1,5 +1,6 @@
 // Draws the sound as a row of fine upright bars, like a phone's voice recorder. Where a moment is, the view says.
 import { SLOT } from './loudness.js';
+import { drawNow } from './now-line.js';
 
 const BAR = 1.5; // pixels
 const PITCH = 3; // pixels from one bar to the next, about
@@ -16,11 +17,11 @@ export function fullness(peak) {
 }
 
 export class WaveStrip {
-  // colours: see stageColours
+  // colours: see pageLook
   constructor(canvas, colours) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.colour = colours.sound;
+    this.colours = colours;
   }
 
   resize(width, height, ratio) {
@@ -36,8 +37,7 @@ export class WaveStrip {
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.clearRect(0, 0, view.width, height);
     if (take) this.#drawBars(take, view, now);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.fillRect(Math.round(view.nowX * this.ratio) / this.ratio, 0, 1, height);
+    drawNow(ctx, { view, ratio: this.ratio, colour: this.colours.now, top: 0, bottom: height });
   }
 
   // The bars belong to moments, not to places on the screen: they travel with the sound and keep their height.
@@ -54,7 +54,7 @@ export class WaveStrip {
       const tall = Math.max(fullness(take.loudness.peak(i * slots, slots)) * (this.height - 2 * ROOM), BAR);
       (x <= view.nowX ? heard : toCome).roundRect(x - BAR / 2, (this.height - tall) / 2, BAR, tall, BAR / 2);
     }
-    this.ctx.fillStyle = this.colour;
+    this.ctx.fillStyle = this.colours.sound;
     this.ctx.fill(heard);
     this.ctx.globalAlpha = 0.32;
     this.ctx.fill(toCome);

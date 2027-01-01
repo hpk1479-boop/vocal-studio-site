@@ -57,8 +57,6 @@ export class Track {
     if (count) this.points.splice(0, count);
   }
 
-  get first() { return this.points[0] ?? null; }
-
   get last() { return this.points.at(-1) ?? null; }
 
   // What was heard at a moment: { point, index, sounding }, or null. The last note lingers for a little while.

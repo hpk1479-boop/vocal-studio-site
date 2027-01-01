@@ -1,10 +1,7 @@
 /* The pitch tab: a dark field with the voice across it, its wave underneath, and the buttons of a recorder. It always
-   fills the window. */
-.pitch {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  height: calc(100dvh - 60px - 12px); /* less the top bar and the space under .app */
-}
+   fills what the top bar leaves of the window. */
+.app[data-tab="pitch"] { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); height: 100dvh; }
+.pitch { display: grid; grid-template-rows: minmax(0, 1fr) auto; padding-inline: var(--safe-sides); --pad: var(--gap); }
 .pitch[hidden] { display: none; }
 
 .pitch-stage {
@@ -65,8 +62,9 @@
 .pitch-hint {
   position: absolute;
   top: 12px;
-  left: 52px;
-  max-width: calc(100% - 52px - 136px); /* beside the big note, where no voice is drawn */
+  --left: calc(var(--names, 46px) + 6px); /* beside the names of the notes; how wide they are is for js/pitch-chart.js to say */
+  left: var(--left);
+  max-width: calc(100% - var(--left) - 136px); /* beside the big note, where no voice is drawn */
   padding: 4px 8px;
   text-wrap: balance;
   background: var(--stage);
@@ -151,11 +149,6 @@
 .round-record[data-icon="record"] svg { width: calc(100% - 10px); }
 .round-record[data-icon="pause"] { border-color: var(--rec); }
 .round-record:disabled { border-color: var(--navy-line); color: var(--navy-line); }
-
-/* from here on the names of the notes are bigger, see PitchChart */
-@container (min-width: 560px) {
-  .pitch-hint { left: 76px; }
-}
 
 @container (min-width: 720px) {
   .pitch-stage { --seconds: 8; --headroom: 136; --wave: 76px; }

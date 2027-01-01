@@ -24,106 +24,204 @@ const fullBox = (name, flags, ...parts) => box(name, u32(flags), ...parts);
 const UNITY = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000]; // not turned, not scaled
 const MILLI = 1000; // the clock of the whole film
 
-export class Mp4 {
-  // video: { width, height, scale, step, config }. scale: clock ticks per second, step: ticks per picture,
-  // config: the avcC bytes. audio: { rate, step, config }, config: the AAC AudioSpecificConfig.
-  constructor({ video, audio }) {
-    this.video = { ...video, samples: [] };
-    this.audio = { ...audio, scale: audio.rate, samples: [] };
+const sizeOf = (parts) => parts.reduce((sum, part) => sum + part.byteLength, 0);
+
+/* ---------- the tracks: each kind knows what is special about it ---------- */
+
+class Track {
+  // brand: what kind of file it needs. Ordinary films hold everything but plain sound.
+  brand = { type: 'video/mp4', marks: ['isom', u32(512), 'isom', 'iso2', 'avc1', 'mp41'] };
+  samples = []; // { data, ... }
+
+  // scale: clock ticks per second. step: ticks per sample.
+  constructor({ scale, step }) {
+    Object.assign(this, { scale, step });
   }
 
-  addPicture(data, isKey) { this.video.samples.push({ data, isKey }); }
+  get count() { return this.samples.length; }
 
-  addSound(data) { this.audio.samples.push({ data }); }
+  get length() { return Math.round((this.count * this.step * MILLI) / this.scale); }
 
-  toBlob() {
-    const chunks = this.#chunks();
-    const head = box('ftyp', 'isom', u32(512), 'isom', 'iso2', 'avc1', 'mp41');
-    const size = head.length + this.#contents(chunks, 0).length + 8; // the places do not change the size of the table
-    const contents = this.#contents(chunks, size);
-    const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-    return new Blob([head, contents, bytes(u32(length + 8), 'mdat'), ...chunks.flatMap((c) => c.samples.map((s) => s.data))], { type: 'video/mp4' });
+  // the samples that begin within this second -> { count, parts }
+  partOf(second) {
+    const place = (s) => Math.ceil((s * this.scale) / this.step);
+    const samples = this.samples.slice(place(second), place(second + 1));
+    return { count: samples.length, parts: samples.map((s) => s.data) };
   }
 
-  // one second of pictures, then the same second of sound, and so on: a player reads both at once
-  #chunks() {
-    const chunks = [];
-    const seconds = Math.max(...[this.video, this.audio].map((t) => Math.ceil((t.samples.length * t.step) / t.scale)));
-    for (let second = 0; second < seconds; second++) {
-      for (const track of [this.video, this.audio]) {
-        const place = (s) => Math.ceil((s * track.scale) / track.step);
-        const samples = track.samples.slice(place(second), place(second + 1));
-        if (samples.length) chunks.push({ track, samples, length: samples.reduce((sum, s) => sum + s.data.length, 0) });
-      }
-    }
-    return chunks;
+  sizes() { return fullBox('stsz', 0, u32(0), u32(this.count), many32(this.samples.map((s) => s.data.length))); }
+
+  edits() { return []; }
+
+  order() { return []; } // the tables about single samples
+
+  /* to be said by each kind: handler, loudness, frame(), media(), entry() */
+}
+
+export class PictureTrack extends Track {
+  handler = 'vide';
+  loudness = 0;
+  config = null; // the avcC bytes
+
+  constructor({ width, height, perSecond }) {
+    super({ scale: perSecond * 1000, step: 1000 });
+    Object.assign(this, { width, height });
   }
 
-  #contents(chunks, start) {
-    let at = start;
-    for (const chunk of chunks) {
-      chunk.at = at;
-      at += chunk.length;
-    }
-    const length = Math.max(lengthOf(this.video), lengthOf(this.audio));
+  // number: when it is shown, counted in pictures. Some encoders hand pictures over in another order.
+  add(data, { isKey, number = this.count }) { this.samples.push({ data, isKey, number }); }
+
+  // how many pictures later everything has to be shown, so that none is due before it has arrived
+  get #wait() { return this.samples.reduce((most, s, i) => Math.max(most, i - s.number), 0); }
+
+  frame() { return [u32(this.width * 0x10000), u32(this.height * 0x10000)]; }
+
+  media() { return fullBox('vmhd', 1, zeros(8)); }
+
+  edits() {
+    const wait = this.#wait;
+    return wait ? [box('edts', fullBox('elst', 0, u32(1), u32(this.length), u32(wait * this.step), u32(0x10000)))] : [];
+  }
+
+  order() {
+    const keys = this.samples.flatMap((s, i) => (s.isKey ? [i + 1] : []));
+    const tables = [fullBox('stss', 0, u32(keys.length), many32(keys))];
+    const wait = this.#wait;
+    if (wait) tables.push(fullBox('ctts', 0, u32(this.count), many32(this.samples.flatMap((s, i) => [1, (s.number - i + wait) * this.step]))));
+    return tables;
+  }
+
+  entry() {
     return box(
-      'moov',
-      fullBox('mvhd', 0, zeros(8), u32(MILLI), u32(length), u32(0x10000), u16(0x100), zeros(10), many32(UNITY), zeros(24), u32(3)),
-      this.#track(1, this.video, chunks, { handler: 'vide', media: fullBox('vmhd', 1, zeros(8)), entry: pictureEntry(this.video) }),
-      this.#track(2, this.audio, chunks, { handler: 'soun', media: fullBox('smhd', 0, zeros(4)), entry: soundEntry(this.audio) }),
-    );
-  }
-
-  #track(id, track, chunks, { handler, media, entry }) {
-    const { samples, scale, step } = track;
-    const own = chunks.filter((chunk) => chunk.track === track);
-    const isVideo = handler === 'vide';
-    const size = isVideo ? [u32(track.width * 0x10000), u32(track.height * 0x10000)] : [zeros(8)];
-    const keys = samples.flatMap((s, i) => (s.isKey ? [i + 1] : []));
-    const groups = own.map((chunk, i) => [i + 1, chunk.samples.length, 1]).filter(([i, count]) => i === 1 || count !== own[i - 2].samples.length);
-    return box(
-      'trak',
-      fullBox('tkhd', 3, zeros(8), u32(id), zeros(4), u32(lengthOf(track)), zeros(12), u16(isVideo ? 0 : 0x100), zeros(2), many32(UNITY), ...size),
-      box(
-        'mdia',
-        fullBox('mdhd', 0, zeros(8), u32(scale), u32(samples.length * step), u16(0x55c4), zeros(2)),
-        fullBox('hdlr', 0, zeros(4), handler, zeros(13)),
-        box(
-          'minf',
-          media,
-          box('dinf', fullBox('dref', 0, u32(1), fullBox('url ', 1))),
-          box(
-            'stbl',
-            fullBox('stsd', 0, u32(1), entry),
-            fullBox('stts', 0, u32(1), u32(samples.length), u32(step)),
-            ...(isVideo ? [fullBox('stss', 0, u32(keys.length), many32(keys))] : []),
-            fullBox('stsc', 0, u32(groups.length), many32(groups.flat())),
-            fullBox('stsz', 0, u32(0), u32(samples.length), many32(samples.map((s) => s.data.length))),
-            fullBox('stco', 0, u32(own.length), many32(own.map((chunk) => chunk.at))),
-          ),
-        ),
-      ),
+      'avc1', zeros(6), u16(1), zeros(16), u16(this.width), u16(this.height), u32(0x480000), u32(0x480000), zeros(4), u16(1), zeros(32), u16(24), u16(0xffff),
+      box('avcC', this.config),
+      box('colr', 'nclx', u16(1), u16(1), u16(1), 0), // the usual colours of video
     );
   }
 }
 
-const lengthOf = ({ samples, step, scale }) => Math.round((samples.length * step * MILLI) / scale);
+class SoundTrack extends Track {
+  handler = 'soun';
+  loudness = 0x100;
 
-function pictureEntry({ width, height, config }) {
+  add(data) { this.samples.push({ data }); }
+
+  frame() { return [zeros(8)]; }
+
+  media() { return fullBox('smhd', 0, zeros(4)); }
+
+  // one channel, 16 bits
+  describe(name, ...more) { return box(name, zeros(6), u16(1), zeros(8), u16(1), u16(16), zeros(4), u16(this.scale), zeros(2), ...more); }
+}
+
+export class AacTrack extends SoundTrack {
+  config = null; // the AAC AudioSpecificConfig
+
+  constructor({ rate }) {
+    super({ scale: rate, step: 1024 });
+  }
+
+  entry() {
+    const part = (tag, ...body) => {
+      const content = bytes(...body);
+      return bytes(tag, content.length, content);
+    };
+    return this.describe('mp4a', fullBox('esds', 0, part(3, u16(1), 0, part(4, 0x40, 0x15, zeros(3), zeros(8), part(5, this.config)), part(6, 2))));
+  }
+}
+
+// plain 16-bit samples; the pieces may be of any length
+export class PlainTrack extends SoundTrack {
+  brand = { type: 'video/quicktime', marks: ['qt  ', u32(512), 'qt  '] };
+
+  constructor({ rate }) {
+    super({ scale: rate, step: 1 });
+  }
+
+  get count() { return this.samples.reduce((sum, s) => sum + s.data.length, 0); }
+
+  partOf(second) {
+    const [from, to] = [second * this.scale, (second + 1) * this.scale];
+    const parts = [];
+    let at = 0;
+    for (const { data } of this.samples) {
+      if (at < to && at + data.length > from) parts.push(data.subarray(Math.max(from - at, 0), to - at));
+      at += data.length;
+    }
+    return { count: parts.reduce((sum, part) => sum + part.length, 0), parts };
+  }
+
+  sizes() { return fullBox('stsz', 0, u32(2), u32(this.count)); }
+
+  entry() { return this.describe('sowt'); }
+}
+
+/* ---------- the file ---------- */
+
+// -> a Blob
+export function filmOf(picture, sound) {
+  const tracks = [picture, sound];
+  const chunks = chunksOf(tracks);
+  const { type, marks } = sound.brand;
+  const head = box('ftyp', ...marks);
+  const size = head.length + contents(tracks, chunks, 0).length + 8; // the places do not change the size of the table
+  const table = contents(tracks, chunks, size);
+  const length = chunks.reduce((sum, chunk) => sum + chunk.size, 0);
+  return new Blob([head, table, bytes(u32(length + 8), 'mdat'), ...chunks.flatMap((c) => c.parts)], { type });
+}
+
+// one second of pictures, then the same second of sound, and so on: a player reads both at once
+function chunksOf(tracks) {
+  const chunks = [];
+  const seconds = Math.ceil(Math.max(...tracks.map((t) => t.length)) / MILLI) + 1;
+  for (let second = 0; second < seconds; second++) {
+    for (const track of tracks) {
+      const { count, parts } = track.partOf(second);
+      if (count) chunks.push({ track, count, parts, size: sizeOf(parts) });
+    }
+  }
+  return chunks;
+}
+
+function contents(tracks, chunks, start) {
+  let at = start;
+  for (const chunk of chunks) {
+    chunk.at = at;
+    at += chunk.size;
+  }
+  const length = Math.max(...tracks.map((t) => t.length));
   return box(
-    'avc1', zeros(6), u16(1), zeros(16), u16(width), u16(height), u32(0x480000), u32(0x480000), zeros(4), u16(1), zeros(32), u16(24), u16(0xffff),
-    box('avcC', config),
-    box('colr', 'nclx', u16(1), u16(1), u16(1), 0), // the usual colours of video
+    'moov',
+    fullBox('mvhd', 0, zeros(8), u32(MILLI), u32(length), u32(0x10000), u16(0x100), zeros(10), many32(UNITY), zeros(24), u32(tracks.length + 1)),
+    ...tracks.map((track, i) => trackBox(track, i + 1, chunks.filter((chunk) => chunk.track === track))),
   );
 }
 
-function soundEntry({ rate, config }) {
-  const part = (tag, ...body) => {
-    const content = bytes(...body);
-    return bytes(tag, content.length, content);
-  };
+function trackBox(track, id, chunks) {
+  // only where the number of samples in a chunk changes
+  const groups = chunks.map((chunk, i) => [i + 1, chunk.count, 1]).filter(([i, count]) => i === 1 || count !== chunks[i - 2].count);
   return box(
-    'mp4a', zeros(6), u16(1), zeros(8), u16(1), u16(16), zeros(4), u16(rate), zeros(2),
-    fullBox('esds', 0, part(3, u16(1), 0, part(4, 0x40, 0x15, zeros(3), zeros(8), part(5, config)), part(6, 2))),
+    'trak',
+    fullBox('tkhd', 3, zeros(8), u32(id), zeros(4), u32(track.length), zeros(12), u16(track.loudness), zeros(2), many32(UNITY), ...track.frame()),
+    ...track.edits(),
+    box(
+      'mdia',
+      fullBox('mdhd', 0, zeros(8), u32(track.scale), u32(track.count * track.step), u16(0x55c4), zeros(2)),
+      fullBox('hdlr', 0, zeros(4), track.handler, zeros(13)),
+      box(
+        'minf',
+        track.media(),
+        box('dinf', fullBox('dref', 0, u32(1), fullBox('url ', 1))),
+        box(
+          'stbl',
+          fullBox('stsd', 0, u32(1), track.entry()),
+          fullBox('stts', 0, u32(1), u32(track.count), u32(track.step)),
+          ...track.order(),
+          fullBox('stsc', 0, u32(groups.length), many32(groups.flat())),
+          track.sizes(),
+          fullBox('stco', 0, u32(chunks.length), many32(chunks.map((chunk) => chunk.at))),
+        ),
+      ),
+    ),
   );
 }

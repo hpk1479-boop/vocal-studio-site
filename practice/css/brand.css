@@ -1,37 +1,5 @@
-/* What the homepage and the practice tool share: the typeface, the colours, the button and the look of the piano keys.
+/* What the homepage and the practice tool share, next to the typeface in fonts.css: the colours, the button and the look of the piano keys.
    It lives in practice/ because the tool can be published without the homepage. */
-
-/* Paperlogy (SIL Open Font License), the wide heavy gothic closest to the studio's blog images */
-@font-face {
-  font-family: "Paperlogy";
-  font-weight: 400;
-  font-display: swap;
-  src: url("../assets/fonts/Paperlogy-4Regular.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Paperlogy";
-  font-weight: 500;
-  font-display: swap;
-  src: url("../assets/fonts/Paperlogy-5Medium.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Paperlogy";
-  font-weight: 600;
-  font-display: swap;
-  src: url("../assets/fonts/Paperlogy-6SemiBold.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Paperlogy";
-  font-weight: 700;
-  font-display: swap;
-  src: url("../assets/fonts/Paperlogy-7Bold.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Paperlogy";
-  font-weight: 800;
-  font-display: swap;
-  src: url("../assets/fonts/Paperlogy-8ExtraBold.woff2") format("woff2");
-}
 
 :root {
   /* the studio's navy and yellow, as on the blog */
@@ -39,12 +7,15 @@
   --navy-up: #322e63;
   --navy-line: #4a4680;
   --on-navy-soft: #c9c7de;
+  --on-navy-quiet: #8c88bd; /* what is only there to orient */
   --yellow: #e8b33f; /* what to press, and what is chosen */
   --sound: #7fb2ff; /* a note that is sounding */
   --off: #ff8a6a; /* a note held beside the true one */
   --rec: #e5484d; /* recording, and nothing else */
   --stage: #110f26; /* the ground of the pitch chart */
-  --stage-label: #8c88bd;
+  --stage-label: var(--on-navy-quiet);
+  --stage-line: #d6d3f0; /* the lines of the notes, drawn faintly */
+  --stage-now: rgba(255, 255, 255, 0.28); /* the upright line: this moment */
   --font: "Paperlogy", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
 }
 

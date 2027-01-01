@@ -5,7 +5,8 @@ import { Loudness } from './loudness.js';
 import { Track } from './track.js';
 import { PitchFinder } from './pitch.js';
 
-const KEEP = 300; // seconds
+export const KEPT_MINUTES = 5; // a longer recording loses its beginning
+const KEEP = KEPT_MINUTES * 60; // seconds
 const WINDOW = 0.0427; // seconds of sound that one reading of the pitch looks at
 
 export class Take {
@@ -24,6 +25,8 @@ export class Take {
   get start() { return this.tape.from / this.rate; }
 
   get end() { return this.tape.to / this.rate; }
+
+  get length() { return this.end - this.start; }
 
   // has the beginning been thrown away?
   get isCut() { return this.tape.from > 0; }

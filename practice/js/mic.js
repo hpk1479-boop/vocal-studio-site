@@ -14,8 +14,12 @@ const REASONS = {
 };
 const INSIDE_AN_APP = /NAVER|KAKAOTALK|Instagram|FBAN|FBAV|Line\//i;
 
-// Why it did not open: 'denied', 'missing', 'busy', 'in-app' (the browser inside another app) or 'unsupported'.
+const WAKING = 2000; // ms
+
+// Why it did not open: 'denied', 'missing', 'busy', 'offline' (a part of this page did not arrive), 'in-app' (the
+// browser inside another app) or 'unsupported'.
 export function reasonFor(error, userAgent) {
+  if (error?.reason) return error.reason;
   if (INSIDE_AN_APP.test(userAgent)) return 'in-app';
   return REASONS[error?.name] ?? 'unsupported';
 }
@@ -37,10 +41,13 @@ export class Microphone {
       useSoundFor('play-and-record');
       ctx = new AudioContext(sampleRate ? { sampleRate } : {});
       const awake = ctx.resume();
-      const ready = ctx.audioWorklet.addModule(new URL('./mic-worklet.js', import.meta.url));
+      const ready = ctx.audioWorklet.addModule(new URL('./mic-worklet.js', import.meta.url)).catch((cause) => {
+        throw Object.assign(new Error('mic-worklet.js', { cause }), { reason: 'offline' });
+      });
       ready.catch(() => {}); // reported below, unless the microphone fails first
       stream = await navigator.mediaDevices.getUserMedia({ audio: RAW });
       await Promise.all([awake, ready]);
+      await stillAwake(ctx);
       if (mine === this.#opening) this.#connect(stream, ctx);
     } catch (error) {
       letGo(stream, ctx);
@@ -83,6 +90,13 @@ export class Microphone {
     letGo(stream, ctx);
     useSoundFor('auto');
   }
+}
+
+// While the browser asks for permission, an iPhone may put the sound device back to sleep.
+async function stillAwake(ctx) {
+  if (ctx.state === 'running') return;
+  await Promise.race([ctx.resume(), new Promise((resolve) => setTimeout(resolve, WAKING))]);
+  if (ctx.state !== 'running') throw Object.assign(new Error('asleep'), { reason: 'busy' });
 }
 
 function letGo(stream, ctx) {

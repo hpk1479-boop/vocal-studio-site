@@ -1,10 +1,11 @@
 // Draws the chart: thin lines for the notes, and the voice across them. What it shows is decided elsewhere.
 import { isBlackKey, midiToNoteName } from './notes.js';
+import { crisp, drawNow } from './now-line.js';
 
 const SHADES = 6; // steps between a true and an off colour
 
 export class PitchChart {
-  // colours: see stageColours
+  // colours: see pageLook
   constructor(canvas, colours) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -28,7 +29,7 @@ export class PitchChart {
     ctx.fillStyle = this.colours.ground;
     ctx.fillRect(0, 0, view.width, view.height);
     this.#drawNotes(view, note);
-    this.#drawNow(view);
+    drawNow(ctx, { view, ratio: this.ratio, colour: this.colours.now, top: view.headroom, bottom: view.height });
     this.#drawVoice(track, view, now);
     this.#drawVeil(view);
     if (heard) this.#drawHead(view.y(heard.point.midi), view.nowX, this.#shade(track, heard.index));
@@ -36,21 +37,17 @@ export class PitchChart {
   }
 
   #drawNotes(view, note) {
+    this.ctx.fillStyle = this.colours.line;
     for (const midi of view.notes()) {
-      const strength = midi === note ? 0.5 : midi % 12 === 0 ? 0.24 : isBlackKey(midi) ? 0.05 : 0.11;
-      this.ctx.fillStyle = `rgba(214, 211, 240, ${strength})`;
-      this.ctx.fillRect(0, this.#crisp(view.y(midi)), view.width, 1 / this.ratio > 0.5 ? 1 : 2 / this.ratio);
+      this.ctx.globalAlpha = midi === note ? 0.5 : midi % 12 === 0 ? 0.24 : isBlackKey(midi) ? 0.05 : 0.11;
+      this.ctx.fillRect(0, crisp(view.y(midi), this.ratio), view.width, 1);
     }
-  }
-
-  #drawNow(view) {
-    this.ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-    this.ctx.fillRect(this.#crisp(view.nowX), view.headroom, 1, view.height - view.headroom);
+    this.ctx.globalAlpha = 1;
   }
 
   // what is still to come is paler
   #drawVeil(view) {
-    const left = this.#crisp(view.nowX) + 1;
+    const left = crisp(view.nowX, this.ratio) + 1;
     this.ctx.globalAlpha = 0.58;
     this.ctx.fillStyle = this.colours.ground;
     this.ctx.fillRect(left, 0, view.width - left, view.height);
@@ -116,8 +113,6 @@ export class PitchChart {
       ctx.fillText(midiToNoteName(midi), this.labelWidth - 12, y + 0.5);
     }
   }
-
-  #crisp(value) { return Math.round(value * this.ratio) / this.ratio; }
 }
 
 // `steps` colours from one to the other, both given as #rrggbb

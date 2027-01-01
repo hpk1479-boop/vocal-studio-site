@@ -20,7 +20,6 @@ export class Readout {
 
   // Nothing to say: the line says the tool is waiting.
   say(text, kind = '') {
-    this.text = text;
     this.statusEl.textContent = text || IDLE;
     if (kind) this.statusEl.dataset.kind = kind;
     else delete this.statusEl.dataset.kind;

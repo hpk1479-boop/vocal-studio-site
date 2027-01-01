@@ -1,19 +1,12 @@
-import { midiToNoteName } from './notes.js';
+import { PIANO, midiToNoteName } from './notes.js';
 
-// C, D#, F#, A of octaves 2-5, plus C6 (MIDI 36..84)
-export const SAMPLE_MIDIS = (() => {
-  const list = [];
-  for (const octave of [2, 3, 4, 5]) {
-    const base = (octave + 1) * 12;
-    list.push(base, base + 3, base + 6, base + 9);
-  }
-  list.push(84);
-  return list;
-})();
+// every third key: C, D#, F#, A
+export const SAMPLE_MIDIS = Array.from({ length: (PIANO.highest - PIANO.lowest) / 3 + 1 }, (_, i) => PIANO.lowest + 3 * i);
 
 const MIN_HOLD = 0.35;
 const NOTE_RELEASE = 0.35; // a scheduled note rings on this long after its slot, like a piano with a little pedal
 const HOLD_RELEASE = 0.25; // the same for a key you let go of
+const ENDING = 1.5; // the files are cut at 8 seconds; a key held that long fades out over this
 const ATTACK_LEVEL = 0.03; // the note has begun when it passes this share of its own peak
 const ATTACK_MARGIN = 0.001;
 const REVERB_SECONDS = 1.5;
@@ -47,6 +40,13 @@ export function attackStart(samples, sampleRate) {
   let i = 0;
   while (i < length && Math.abs(samples[i]) <= peak * ATTACK_LEVEL) i++;
   return i < length ? Math.max(0, i / sampleRate - ATTACK_MARGIN) : 0;
+}
+
+// The end of a cut sample would click.
+export function fadeEnding(samples, sampleRate) {
+  const length = Math.min(samples.length, Math.floor(ENDING * sampleRate));
+  const start = samples.length - length;
+  for (let i = 0; i < length; i++) samples[start + i] *= 1 - (i + 1) / length;
 }
 
 export function sampleFileName(midi) {
@@ -115,13 +115,24 @@ export class PianoEngine {
     return gain;
   }
 
+  get isLoaded() {
+    return this.buffers.size === SAMPLE_MIDIS.length;
+  }
+
+  // is anything sounding, or about to?
+  get isSounding() {
+    return this.active.size > 0;
+  }
+
+  // After a failure only what is missing is loaded again.
   async load() {
     await Promise.all(
-      SAMPLE_MIDIS.map(async (midi) => {
+      SAMPLE_MIDIS.filter((midi) => !this.buffers.has(midi)).map(async (midi) => {
         const res = await fetch(this.baseUrl + sampleFileName(midi));
         if (!res.ok) throw new Error(`Failed to load ${sampleFileName(midi)} (${res.status})`);
         const data = await res.arrayBuffer();
         const buffer = await this.ctx.decodeAudioData(data);
+        for (let ch = 0; ch < buffer.numberOfChannels; ch++) fadeEnding(buffer.getChannelData(ch), buffer.sampleRate);
         this.attacks.set(midi, attackStart(buffer.getChannelData(0), buffer.sampleRate));
         this.buffers.set(midi, buffer);
       }),

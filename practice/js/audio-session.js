@@ -4,3 +4,8 @@
 export function useSoundFor(purpose, nav = navigator) {
   if (nav.audioSession) nav.audioSession.type = purpose;
 }
+
+// how far what is heard is behind what is played, in seconds: a little for a speaker, quite a bit for a wireless one
+export function speakerDelay(ctx) {
+  return ctx.outputLatency || ctx.baseLatency || 0;
+}

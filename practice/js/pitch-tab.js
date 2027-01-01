@@ -5,9 +5,12 @@ import { Playback } from './playback.js';
 import { Recorder } from './recorder.js';
 import { Transport } from './transport.js';
 import { PitchScene } from './pitch-scene.js';
-import { stageColours } from './stage-colours.js';
+import { pageLook } from './page-look.js';
 import { Keeper, canShare } from './keeper.js';
 import { WakeLock } from './wake-lock.js';
+import { bindPull } from './pulling.js';
+import { setText } from './dom.js';
+import { KEPT_MINUTES } from './take.js';
 import { midiToNoteName, midiToSingerName } from './notes.js';
 
 const MESSAGES = {
@@ -19,11 +22,12 @@ const TROUBLES = {
   denied: ['마이크가 막혀 있어요', '브라우저의 사이트 설정에서 마이크를 허용하고 녹음을 다시 눌러 주세요.'],
   missing: ['마이크를 찾지 못했어요', '마이크나 이어폰을 꽂고 녹음을 다시 눌러 주세요.'],
   busy: ['다른 앱이 마이크를 쓰고 있어요', '통화나 녹음 앱을 닫고 녹음을 다시 눌러 주세요.'],
+  offline: ['녹음 준비를 마치지 못했어요', '인터넷 연결을 확인하고 녹음을 다시 눌러 주세요.'],
   'in-app': ['이 앱 안에서는 마이크를 쓸 수 없어요', '메뉴에서 "다른 브라우저로 열기"를 눌러 크롬이나 사파리로 열어 주세요.'],
   unsupported: ['이 브라우저에서는 녹음할 수 없어요', '크롬이나 사파리로 열어 주세요.'],
 };
 const HINT_PULL = '옆으로 밀어 들을 자리를 고르세요';
-const HINT_CUT = '최근 5분만 남습니다';
+const HINT_CUT = `최근 ${KEPT_MINUTES}분만 남습니다`;
 const hintTrouble = (name) => `${TROUBLES[name][0]}. 지금까지의 녹음은 남아 있습니다.`;
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +44,7 @@ const el = {
 
 const SHARPEST = 2; // pixels per pixel: more is work that nobody sees
 
-const colours = stageColours(el.stage);
+const colours = pageLook({ stage: el.stage, logo: document.querySelector('.logo') });
 const scene = new PitchScene({ chart: $('pitch-canvas'), wave: el.wave, colours });
 const keeper = new Keeper({ colours, wakeLock: new WakeLock(), onChange: onKeeperChange });
 const sharing = canShare();
@@ -53,13 +57,14 @@ const transport = new Transport($('transport'), {
 let shownTake = null;
 let trouble = null;
 let hasPulled = false; // then they know how
-let drawnAt = 0;
+let drawnAt = null; // while the picture stands still
 let frame = 0;
 
 function onChange(state, newTrouble) {
   trouble = newTrouble;
   transport.showButtons(state.buttons);
-  if (!state.canKeep) keeper.cancel(); // singing comes first
+  transport.showRecording(state.isLive);
+  if (!state.canKeep) keeper.startOver(); // singing comes first
   if (recorder.take !== shownTake) {
     shownTake = recorder.take;
     scene.startOver();
@@ -90,15 +95,17 @@ function nextFrame() {
 function tick() {
   if (!scene.isReady) return; // the page opened on the other tab: there is nothing to draw on yet
   const time = performance.now() / 1000;
-  const elapsed = Math.min(time - drawnAt, 0.1);
-  drawnAt = time;
+  const elapsed = drawnAt === null ? 0 : Math.min(time - drawnAt, 0.1);
   recorder.tick(elapsed);
   const { take, cursor, state } = recorder;
-  const { last, moving } = scene.draw({ take, cursor, elapsed, live: state.live });
+  const moment = { take, cursor, elapsed };
+  const { last, moving } = state.isLive ? scene.drawLive(moment) : scene.drawRecorded(moment);
   showNote(last);
-  transport.showTime(cursor, take && state.buttons.play ? take.end : null);
+  transport.showTime(state.clock);
   showHint();
-  if (state.moving || moving) nextFrame();
+  const goesOn = state.moving || moving;
+  drawnAt = goesOn ? time : null;
+  if (goesOn) nextFrame();
 }
 
 function showNote(last) {
@@ -121,16 +128,13 @@ function showMessage() {
 function showHint() {
   const { take, state } = recorder;
   let text = '';
-  if (take && trouble) text = hintTrouble(trouble);
-  else if (keeper.words) text = keeper.words;
+  if (keeper.words) text = keeper.words; // the newest news
+  else if (take && state.message) [text] = MESSAGES[state.message];
+  else if (take && trouble) text = hintTrouble(trouble);
   else if (take?.isCut) text = HINT_CUT;
   else if (take && !state.moving && !hasPulled) text = HINT_PULL;
   el.hint.hidden = !text;
   setText(el.hint, text);
-}
-
-function setText(element, text) {
-  if (element.textContent !== text) element.textContent = text;
 }
 
 /* ---------- the size of the chart, and pulling it sideways ---------- */
@@ -149,41 +153,27 @@ function measure() {
     seconds: number('--seconds'),
     headroom: number('--headroom'),
   });
+  el.stage.style.setProperty('--names', `${scene.namesWidth}px`);
   nextFrame();
 }
 
-function bindPulling() {
-  let from = null;
-  el.stage.addEventListener('pointerdown', (e) => {
-    if (e.button > 0) return;
-    from = e.clientX;
-    el.stage.setPointerCapture(e.pointerId);
-  });
-  el.stage.addEventListener('pointermove', (e) => {
-    if (from === null || e.clientX === from) return;
-    pull((from - e.clientX) / scene.view.perSecond);
-    from = e.clientX;
-  });
-  const end = () => {
-    from = null;
-  };
-  el.stage.addEventListener('pointerup', end);
-  el.stage.addEventListener('pointercancel', end);
-  el.stage.addEventListener('keydown', (e) => {
-    const step = { ArrowLeft: -0.25, ArrowRight: 0.25 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    pull(step);
-  });
-}
+// to the left is later
+bindPull(el.stage, (pixels) => pull(-scene.secondsIn(pixels)));
+el.stage.addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: -0.25, ArrowRight: 0.25 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  pull(step);
+});
 
 function pull(by) {
-  if (recorder.take) hasPulled = true;
+  const before = recorder.cursor;
   recorder.drag(by);
+  if (recorder.cursor !== before) hasPulled = true;
   nextFrame();
 }
 
-bindPulling();
+document.fonts.addEventListener('loadingdone', nextFrame); // the names of the notes were drawn with another typeface
 new ResizeObserver(measure).observe(el.field);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') recorder.interrupt();

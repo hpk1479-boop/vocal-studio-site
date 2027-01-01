@@ -36,27 +36,21 @@ export class Tape {
     if (count) this.#pieces.splice(0, count);
   }
 
-  // fills `into` with the newest sound
-  latest(into) {
-    let end = into.length;
-    for (let i = this.#pieces.length - 1; i >= 0 && end > 0; i--) {
+  // Fills `into` with the sound from this sample on. It looks from the end, where most of what is asked for is.
+  read(from, into) {
+    let start = this.to; // where the piece begins
+    for (let i = this.#pieces.length - 1; i >= 0 && start > from; i--) {
       const piece = this.#pieces[i];
-      const count = Math.min(piece.length, end);
-      end -= count;
-      for (let k = 0, at = piece.length - count; k < count; k++) into[end + k] = piece[at + k] / FULL;
+      start -= piece.length;
+      const end = Math.min(piece.length, from + into.length - start);
+      for (let k = Math.max(from - start, 0); k < end; k++) into[start + k - from] = piece[k] / FULL;
     }
     return into;
   }
 
-  // everything that is left, to be played
-  toBuffer(ctx) {
-    const buffer = ctx.createBuffer(1, Math.max(this.to - this.from, 1), this.rate);
-    const sound = buffer.getChannelData(0);
-    let at = 0;
-    for (const piece of this.#pieces) for (const sample of piece) sound[at++] = sample / FULL;
-    return buffer;
-  }
+  // fills `into` with the newest sound
+  latest(into) { return this.read(this.to - into.length, into); }
 
-  // the same, as it is kept: Int16Arrays
+  // everything that is left, as it is kept: Int16Arrays
   get pieces() { return this.#pieces; }
 }

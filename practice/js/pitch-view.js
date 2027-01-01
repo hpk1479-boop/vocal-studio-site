@@ -1,12 +1,13 @@
 // Which pitches and which stretch of time the chart shows, and where on it each of them is. `now` is always the
 // moment at the upright line, be it just sung, being played or only looked at.
+import { VOICE } from './notes.js';
 
 const NOW_AT = 0.8; // the "now" line, from the left
 const EDGE = 3; // semitones: a voice this near to the top or the bottom moves the view
 const STAYED = 0.15; // seconds it has to be there first
 const GLIDE = 0.16; // seconds: how quickly the view gets there (two thirds of the way in this time)
-const LOWEST = 26; // E1 and E6 with a little room
-const HIGHEST = 90;
+const LOWEST = VOICE.lowest - 2; // with a little room
+const HIGHEST = VOICE.highest + 2;
 const START = 60; // C4, before anyone has sung
 
 export class PitchView {

@@ -1,22 +1,22 @@
 // Shows one tab of the page at a time. The tab that is left is told so first, and can stop what it is doing.
-// The address remembers the tab (#pitch), so it can be opened directly.
+// The address remembers the tab (#pitch), so it can be opened directly, and a changed address changes the tab.
 export class Tabs {
   // tabs: [{ id, button, panel, tab: { enter(), leave() } }], the first one is where the page opens
-  constructor(tabs, { loc = location, hist = history, onChange = () => {} } = {}) {
+  constructor(tabs, { page = window, onChange = () => {} } = {}) {
     this.tabs = tabs;
-    this.loc = loc;
-    this.hist = hist;
+    this.page = page;
     this.onChange = onChange;
     this.current = null;
     for (const each of tabs) {
       each.button.addEventListener('click', () => this.show(each.id));
       each.button.addEventListener('keydown', (e) => this.#moveWith(e));
     }
+    page.addEventListener('hashchange', () => this.show(this.#fromAddress()));
     this.show(this.#fromAddress());
   }
 
   #fromAddress() {
-    const id = this.loc.hash.slice(1);
+    const id = this.page.location.hash.slice(1);
     return this.tabs.some((each) => each.id === id) ? id : this.tabs[0].id;
   }
 
@@ -30,8 +30,8 @@ export class Tabs {
       each.button.setAttribute('aria-selected', String(chosen));
       each.button.tabIndex = chosen ? 0 : -1;
     }
-    const address = this.current === this.tabs[0] ? this.loc.pathname : `#${id}`;
-    this.hist.replaceState(null, '', address);
+    const { pathname, search } = this.page.location;
+    this.page.history.replaceState(null, '', pathname + search + (this.current === this.tabs[0] ? '' : `#${id}`));
     this.onChange(id);
     this.current.tab.enter();
   }

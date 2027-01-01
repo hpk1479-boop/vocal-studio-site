@@ -12,12 +12,18 @@ const STOP = face('stop', '정지');
 class State {
   buttons = { play: null, record: null, stop: null }; // null: cannot be pressed
   moving = false; // does the cursor run by itself?
-  live = false; // is it a voice that is being sung right now?
+  isLive = false; // is it a voice that is being sung right now?
   canKeep = false; // is there a finished piece of sound to save?
   message = null; // what to tell the singer: 'ready' or 'asking'
 
   constructor(recorder) {
     this.recorder = recorder;
+  }
+
+  // the time to show, and the length of the recording or null while that is still growing
+  get clock() {
+    const { take, cursor } = this.recorder;
+    return take ? { time: cursor - take.start, total: take.length } : { time: 0, total: null };
   }
 
   enter() {}
@@ -60,8 +66,9 @@ class Opening extends State {
       return;
     }
     if (rate === null) return; // given up meanwhile
+    const before = { take: recorder.take, state: this.back };
     recorder.take = this.take ?? new Take(rate);
-    recorder.go(new Recording(recorder));
+    recorder.go(new Recording(recorder, before));
   }
 
   stop() {
@@ -75,7 +82,15 @@ class Opening extends State {
 class Recording extends State {
   buttons = { play: null, record: face('pause', '녹음 일시정지'), stop: STOP };
   moving = true;
-  live = true;
+  isLive = true;
+
+  // before: what was there, { take, state }. It comes back when not a sound is recorded.
+  constructor(recorder, before) {
+    super(recorder);
+    this.before = before;
+  }
+
+  get clock() { return { time: this.recorder.cursor, total: null }; }
 
   enter() {
     const { recorder } = this;
@@ -83,7 +98,7 @@ class Recording extends State {
     recorder.wakeLock.hold();
     recorder.mic.listen({
       onSound: (samples) => recorder.take.hear(samples),
-      onLost: () => recorder.go(new Held(recorder), 'lost'),
+      onLost: () => this.#rest(Held, 'lost'),
     });
   }
 
@@ -95,9 +110,18 @@ class Recording extends State {
     recorder.cursor = recorder.take.end;
   }
 
-  record() { this.recorder.go(new Held(this.recorder)); }
+  #rest(Next, trouble = null) {
+    const { recorder, before } = this;
+    if (recorder.take.length > 0) {
+      recorder.go(new Next(recorder), trouble);
+      return;
+    }
+    recorder.go(before.state, trouble, before.take);
+  }
 
-  stop() { this.recorder.go(new Done(this.recorder)); }
+  record() { this.#rest(Held); }
+
+  stop() { this.#rest(Done); }
 
   interrupt() { this.record(); }
 
@@ -209,9 +233,14 @@ export class Recorder {
     this.state = new Empty(this);
   }
 
-  go(state, trouble = null) {
+  // take: another recording to show from now on
+  go(state, trouble = null, take = this.take) {
     this.state.leave();
     this.state = state;
+    if (take !== this.take) {
+      this.take = take;
+      this.cursor = take?.end ?? 0;
+    }
     state.enter();
     if (this.state === state) this.onChange(state, trouble);
   }

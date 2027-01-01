@@ -1,13 +1,7 @@
-// The time, the three buttons of the recorder, and what can be done with a recording. Which faces the buttons have is for the recorder to say.
-
-// 5.94 -> '00:05.9', split where the meaningful digits begin
-export function splitTime(seconds) {
-  const tenths = Math.floor(seconds * 10 + 1e-6);
-  const two = (n) => String(n).padStart(2, '0');
-  const text = `${two(Math.floor(tenths / 600))}:${two(Math.floor(tenths / 10) % 60)}.${tenths % 10}`;
-  const start = Math.min(text.search(/[1-9]/) + 1 || Infinity, text.length - 2) - 1;
-  return { zeros: text.slice(0, start), digits: text.slice(start) };
-}
+// The time, the three buttons of the recorder, and what can be done with a recording. Which faces the buttons have is
+// for the recorder to say.
+import { clockText, splitTime } from './clock.js';
+import { setText } from './dom.js';
 
 export class Transport {
   // onKeep('save' or 'share')
@@ -33,8 +27,10 @@ export class Transport {
         button.setAttribute('aria-label', face.label);
       }
     }
-    this.rec.hidden = faces.record?.icon !== 'pause';
   }
+
+  // the red point beside the time
+  showRecording(on) { this.rec.hidden = !on; }
 
   // labels: { save, share }, null: not there now
   showKeepers(labels) {
@@ -46,14 +42,10 @@ export class Transport {
   }
 
   // total: the length of the recording, or null while it is still growing
-  showTime(seconds, total) {
-    const { zeros, digits } = splitTime(seconds);
+  showTime({ time, total }) {
+    const { zeros, digits } = splitTime(time);
     setText(this.zeros, zeros);
     setText(this.digits, digits);
-    setText(this.total, total === null ? '' : ` / ${Object.values(splitTime(total)).join('')}`);
+    setText(this.total, total === null ? '' : ` / ${clockText(total)}`);
   }
-}
-
-function setText(element, text) {
-  if (element.textContent !== text) element.textContent = text;
 }

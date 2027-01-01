@@ -1,14 +1,16 @@
-import { midiToNoteName, isBlackKey } from './notes.js';
+import { PIANO, midiToNoteName, isBlackKey } from './notes.js';
 
-const FIRST_KEY = 36; // C2: the lowest sample
-const LAST_KEY = 95; // B6: the piano samples end at C6, so keys further up would sound thin
+const FIRST_KEY = PIANO.lowest;
+const LAST_KEY = PIANO.highest + 11; // the octave is finished, though up there the last sample gets thin
 
 // Places on the keyboard are counted in white keys from its left end: 0 is C2, 7 is C3, 7.5 is the middle of C3.
 
 // The stretch of keyboard that the notes lo..hi take up.
+// A note beyond the keyboard counts as its last key.
 export function keySpan(lo, hi) {
-  const first = KEYS[lo - FIRST_KEY];
-  const last = KEYS[hi - FIRST_KEY];
+  const keyAt = (midi) => KEYS[Math.min(Math.max(midi, FIRST_KEY), LAST_KEY) - FIRST_KEY];
+  const first = keyAt(lo);
+  const last = keyAt(hi);
   return { start: first.pos, end: last.pos + last.width };
 }
 
@@ -142,15 +144,23 @@ export class Keyboard {
       }
       onDown(midi, e.pointerId);
     });
-    const end = (e) => {
-      if (!this.pointers.has(e.pointerId)) return;
-      const midi = this.pointers.get(e.pointerId);
-      this.pointers.delete(e.pointerId);
-      onUp(midi, e.pointerId);
-    };
+    const end = (e) => this.#letGoOf(e.pointerId);
+    this.onUp = onUp;
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
     c.addEventListener('lostpointercapture', end);
+  }
+
+  #letGoOf(pointerId) {
+    if (!this.pointers.has(pointerId)) return;
+    const midi = this.pointers.get(pointerId);
+    this.pointers.delete(pointerId);
+    this.onUp(midi, pointerId);
+  }
+
+  // as if every finger was lifted
+  letGo() {
+    for (const pointerId of [...this.pointers.keys()]) this.#letGoOf(pointerId);
   }
 
   setPressed(midi, on) {

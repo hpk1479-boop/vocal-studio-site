@@ -1,5 +1,9 @@
 // The names of notes, and which of them are black keys. Notes are MIDI numbers: C4 is 60.
 
+// what the piano has sounds for, and what a voice is read over
+export const PIANO = { lowest: 36, highest: 84 }; // C2 to C6
+export const VOICE = { lowest: 28, highest: 88 }; // E1 to E6
+
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const SOLFEGE = ['도', '도#', '레', '레#', '미', '파', '파#', '솔', '솔#', '라', '라#', '시'];
 
@@ -17,6 +21,10 @@ export function midiToNoteName(midi) {
 export function midiToSingerName(midi) {
   return `${Math.floor(midi / 12) - 3}옥타브 ${SOLFEGE[midi % 12]}`;
 }
+
+export const midiToHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+
+export const hzToMidi = (hz) => 69 + 12 * Math.log2(hz / 440);
 
 export function isBlackKey(midi) {
   return NAMES[midi % 12].length === 2;

@@ -11,12 +11,70 @@
   <meta property="og:title" content="발성 스케일 연습 · 김화평의 보컬스튜디오">
   <meta property="og:description" content="스케일과 음역을 고르면 피아노가 자동으로 연주해 주는 무료 발성 연습 도구">
   <meta name="theme-color" content="#221f47">
+  <!--preload:start-->
+  <link rel="preload" href="./assets/fonts/Paperlogy-4Regular-core.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/Paperlogy-5Medium-core.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/Paperlogy-6SemiBold-core.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/Paperlogy-7Bold-core.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/Paperlogy-8ExtraBold-core.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="./js/app.js">
+  <link rel="modulepreload" href="./js/audio-session.js">
+  <link rel="modulepreload" href="./js/audio.js">
+  <link rel="modulepreload" href="./js/clock.js">
+  <link rel="modulepreload" href="./js/controls.js">
+  <link rel="modulepreload" href="./js/dom.js">
+  <link rel="modulepreload" href="./js/encoding.js">
+  <link rel="modulepreload" href="./js/film-painter.js">
+  <link rel="modulepreload" href="./js/film-sound.js">
+  <link rel="modulepreload" href="./js/film.js">
+  <link rel="modulepreload" href="./js/fit.js">
+  <link rel="modulepreload" href="./js/help.js">
+  <link rel="modulepreload" href="./js/keeper.js">
+  <link rel="modulepreload" href="./js/keyboard.js">
+  <link rel="modulepreload" href="./js/loudness.js">
+  <link rel="modulepreload" href="./js/mic.js">
+  <link rel="modulepreload" href="./js/mini-keyboard.js">
+  <link rel="modulepreload" href="./js/mp4.js">
+  <link rel="modulepreload" href="./js/notes.js">
+  <link rel="modulepreload" href="./js/now-line.js">
+  <link rel="modulepreload" href="./js/page-look.js">
+  <link rel="modulepreload" href="./js/piano.js">
+  <link rel="modulepreload" href="./js/pitch-chart.js">
+  <link rel="modulepreload" href="./js/pitch-scene.js">
+  <link rel="modulepreload" href="./js/pitch-tab.js">
+  <link rel="modulepreload" href="./js/pitch-view.js">
+  <link rel="modulepreload" href="./js/pitch.js">
+  <link rel="modulepreload" href="./js/play-button.js">
+  <link rel="modulepreload" href="./js/playback.js">
+  <link rel="modulepreload" href="./js/player.js">
+  <link rel="modulepreload" href="./js/pulling.js">
+  <link rel="modulepreload" href="./js/ranges.js">
+  <link rel="modulepreload" href="./js/readout.js">
+  <link rel="modulepreload" href="./js/recital.js">
+  <link rel="modulepreload" href="./js/recorder.js">
+  <link rel="modulepreload" href="./js/scale-shape.js">
+  <link rel="modulepreload" href="./js/scale-tab.js">
+  <link rel="modulepreload" href="./js/scales.js">
+  <link rel="modulepreload" href="./js/sequence.js">
+  <link rel="modulepreload" href="./js/settings.js">
+  <link rel="modulepreload" href="./js/setup.js">
+  <link rel="modulepreload" href="./js/storage.js">
+  <link rel="modulepreload" href="./js/tabs.js">
+  <link rel="modulepreload" href="./js/take.js">
+  <link rel="modulepreload" href="./js/tape.js">
+  <link rel="modulepreload" href="./js/track.js">
+  <link rel="modulepreload" href="./js/transport.js">
+  <link rel="modulepreload" href="./js/wake-lock.js">
+  <link rel="modulepreload" href="./js/wav.js">
+  <link rel="modulepreload" href="./js/wave-strip.js">
+  <!--preload:end-->
+  <link rel="stylesheet" href="./css/fonts.css">
   <link rel="stylesheet" href="./css/brand.css">
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/pitch.css">
 </head>
 <body>
-  <main class="app" data-tab="scale">
+  <main class="app">
     <header class="topbar">
       <a class="logo" href="../">김화평의 <em>보컬</em>스튜디오</a>
       <div class="tabs" role="tablist" aria-label="연습">
@@ -76,7 +134,7 @@
 
         <div class="field field-slider">
           <div class="field-label"><label for="volume">볼륨</label><output id="volume-value" for="volume"></output></div>
-          <input id="volume" class="slider" type="range" min="0" max="150" step="5">
+          <input id="volume" class="slider" type="range" min="0" step="5">
         </div>
       </section>
     </div>
@@ -85,17 +143,10 @@
     <details class="help">
       <summary>처음이세요?</summary>
       <div class="help-body">
-        <p>스케일을 고르면 그 스케일의 기본 음역이 들어갑니다. 최저음과 최고음은 그때그때 바꿀 수 있고, 기본 음역은 맨 위의 "설정"에서 바꿉니다. 재생을 누르면 피아노가 같은 패턴을 반복해서 연주합니다. 상향은 낮은 음에서 시작해 반음씩 올라가고, 하향은 높은 음에서 시작해 반음씩 내려옵니다. 자동은 최저음에서 올라가다가 최고음에 닿으면 하향으로 바뀌어 다시 내려옵니다. 속도는 1초에 치는 음의 개수입니다. 아래 계이름에서 "도"는 시작음입니다. 매번 시작음의 도·미·솔 화음을 먼저 함께 쳐서 길게 울리고, 한 박 뒤에 스케일을 연주하고, 한 박 쉬고 반음 위로 넘어갑니다.</p>
+        <p>스케일을 고르면 그 스케일의 기본 음역이 들어갑니다. 최저음과 최고음은 그때그때 바꿀 수 있고, 기본 음역은 맨 위의 "설정"에서 바꿉니다. 재생을 누르면 피아노가 같은 패턴을 반복해서 연주합니다. 상향은 낮은 음에서 시작해 반음씩 올라가고, 하향은 높은 음에서 시작해 반음씩 내려옵니다. 자동은 최저음에서 올라가다가 최고음에 닿으면 하향으로 바뀌어 다시 내려옵니다. 속도는 1초에 치는 음의 개수입니다. 아래 계이름에서 "도"는 시작음입니다. 매번 시작음의 도·미·솔 화음을 먼저 함께 쳐서 길게 울리고, 한 박 뒤에 스케일을 연주하고, 한 박 쉬고 다음 시작음으로 넘어갑니다.</p>
         <p>건반을 누르면 그 음이 피아노처럼 울립니다(누르고 있는 동안 이어지고, 떼면 사라집니다). 아래 작은 건반을 좌우로 끌면 다른 음역의 건반이 보입니다. 스케일이 연주되는 중에 건반을 누르면 그 음이 새 시작음이 되어, 거기서부터 같은 스케일을 이어서 연주합니다. 최저음·최고음 범위에서 패턴이 끝까지 들어가는 음만 새 시작음이 됩니다. 연주되는 중에 스케일을 바꾸면 그 스케일의 기본 음역으로 바로 다시 시작합니다.</p>
-        <p>맨 위의 "녹음"을 누르면 노래를 녹음하면서 음을 이름과 선으로 볼 수 있습니다. 가운데 빨간 버튼이 녹음이고, 녹음하는 동안 누르면 일시정지, 다시 누르면 이어서 녹음합니다. 길게 낸 음이 반음 사이로 벗어나면 선이 산호색으로 바뀝니다. 녹음을 멈춘 뒤에는 선이나 파형을 옆으로 밀어 놓고 그 자리부터 들을 수 있습니다. 최근 5분까지 이 기기에만 남고, 새로 녹음하거나 창을 닫으면 지워지니 남길 녹음은 "저장"을 누르세요. 움직이는 선과 소리가 함께 담긴 영상으로 저장됩니다. 아이폰에서 소리가 안 나면 옆면의 무음 스위치를 확인해 주세요.</p>
-        <ul>
-          <li><strong>5도 스케일</strong> 도레미파솔파미레도</li>
-          <li><strong>9도 스케일</strong> 도레미파솔라시도레도시라솔파미레도</li>
-          <li><strong>1.5 스케일</strong> 도미솔도미솔 파레시솔파레도 (높은 솔까지 올라갔다가 내려옵니다)</li>
-          <li><strong>리핏 스케일</strong> 도미솔 높은 도 4번 솔미도</li>
-          <li><strong>브로큰 아르페지오</strong> 도솔미 높은 도 솔미도를 이어서 두 번</li>
-          <li><strong>리버스 아르페지오</strong> 높은 도에서 솔미도로 내려왔다가 미솔도로 올라가기를 두 번 하고, 솔미도로 내려와 끝</li>
-        </ul>
+        <p>맨 위의 "녹음"을 누르면 노래를 녹음하면서 음을 이름과 선으로 볼 수 있습니다. 가운데 빨간 버튼이 녹음이고, 녹음하는 동안 누르면 일시정지, 다시 누르면 이어서 녹음합니다. 길게 낸 음이 반음 사이로 벗어나면 선이 산호색으로 바뀝니다. 녹음을 멈춘 뒤에는 선이나 파형을 옆으로 밀어 놓고 그 자리부터 들을 수 있습니다. 최근 <span id="kept-minutes"></span>까지 이 기기에만 남고, 새로 녹음하거나 창을 닫으면 지워지니 남길 녹음은 "저장"을 누르세요. 움직이는 선과 소리가 함께 담긴 영상으로 저장됩니다. 아이폰에서 소리가 안 나면 옆면의 무음 스위치를 확인해 주세요.</p>
+        <ul id="scale-help"></ul>
       </div>
     </details>
 

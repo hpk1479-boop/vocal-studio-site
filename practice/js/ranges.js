@@ -1,10 +1,7 @@
 import { SCALE_ORDER } from './scales.js';
-import { midiToNoteName, noteNameToMidi } from './notes.js';
+import { PIANO, midiToNoteName, noteNameToMidi } from './notes.js';
 import { rangeFits } from './sequence.js';
 import { loadSaved, save } from './storage.js';
-
-export const MIN_NOTE = 36; // C2
-export const MAX_NOTE = 84; // C6
 
 // The range each scale starts with until the player saves another one in the settings window.
 const BUILT_IN = {
@@ -18,7 +15,7 @@ const BUILT_IN = {
 
 const STORAGE_KEY = 'vocal-scale-ranges';
 
-const isNote = (m) => Number.isInteger(m) && m >= MIN_NOTE && m <= MAX_NOTE;
+const isNote = (m) => Number.isInteger(m) && m >= PIANO.lowest && m <= PIANO.highest;
 
 function isUsable(scaleId, range) {
   return Boolean(range) && isNote(range.low) && isNote(range.high) && rangeFits({ scaleId, low: range.low, high: range.high });
@@ -61,7 +58,7 @@ export class ScaleRanges {
 
 // Fill a <select> with every note that can be chosen.
 export function fillNoteSelect(select) {
-  for (let m = MIN_NOTE; m <= MAX_NOTE; m++) {
+  for (let m = PIANO.lowest; m <= PIANO.highest; m++) {
     const o = document.createElement('option');
     o.value = String(m);
     o.textContent = midiToNoteName(m);
