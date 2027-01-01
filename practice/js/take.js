@@ -5,7 +5,7 @@ import { Loudness } from './loudness.js';
 import { Track } from './track.js';
 import { PitchFinder } from './pitch.js';
 
-const KEEP = 120; // seconds
+const KEEP = 300; // seconds
 const WINDOW = 0.0427; // seconds of sound that one reading of the pitch looks at
 
 export class Take {
@@ -13,6 +13,7 @@ export class Take {
 
   constructor(rate) {
     this.rate = rate;
+    this.madeAt = new Date();
     this.tape = new Tape(rate);
     this.loudness = new Loudness(rate);
     this.track = new Track();

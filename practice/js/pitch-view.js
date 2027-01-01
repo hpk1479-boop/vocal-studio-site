@@ -47,7 +47,7 @@ export class PitchView {
     return notes;
   }
 
-  // While someone sings or a recording plays. The first sound is simply in the middle; after that the view stays still as long as it can.
+  // While someone sings. The first sound is simply in the middle; after that the view stays still as long as it can.
   follow(midi, time) {
     if (!this.#met) {
       this.#met = true;
@@ -67,7 +67,7 @@ export class PitchView {
     this.#aim(midi > this.#goal ? midi - third : midi + third);
   }
 
-  // While listening and looking back: have all of these pitches in view, clear of the big note. -> was there room?
+  // While a recording plays or is looked at: have all of these pitches in view, clear of the big note. -> was there room?
   include({ low, high }) {
     const highest = low + this.rows / 2 - 1; // where the middle may be at most, and at least
     const lowest = high - this.rows / 2 + Math.max(this.#covered, 1);

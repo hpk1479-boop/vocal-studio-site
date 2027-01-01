@@ -16,14 +16,15 @@ export function fullness(peak) {
 }
 
 export class WaveStrip {
-  constructor(canvas) {
+  // colours: see stageColours
+  constructor(canvas, colours) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.colour = getComputedStyle(canvas).getPropertyValue('--sound').trim();
+    this.colour = colours.sound;
   }
 
-  resize(width, height) {
-    this.ratio = Math.min(window.devicePixelRatio || 1, 2);
+  resize(width, height, ratio) {
+    this.ratio = ratio;
     this.height = height;
     this.canvas.width = Math.round(width * this.ratio);
     this.canvas.height = Math.round(height * this.ratio);

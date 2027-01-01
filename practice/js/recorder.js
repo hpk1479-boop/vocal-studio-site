@@ -13,6 +13,7 @@ class State {
   buttons = { play: null, record: null, stop: null }; // null: cannot be pressed
   moving = false; // does the cursor run by itself?
   live = false; // is it a voice that is being sung right now?
+  canKeep = false; // is there a finished piece of sound to save?
   message = null; // what to tell the singer: 'ready' or 'asking'
 
   constructor(recorder) {
@@ -110,6 +111,8 @@ class Recording extends State {
 
 // a recording that is not running: it can be pulled sideways and played
 class Resting extends State {
+  canKeep = true;
+
   drag(by) { this.recorder.moveTo(this.recorder.cursor + by); }
 
   play() { this.recorder.go(new Playing(this.recorder, this)); }
@@ -134,6 +137,7 @@ class Done extends Resting {
 class Playing extends State {
   buttons = { play: face('pause', '재생 일시정지'), record: null, stop: STOP };
   moving = true;
+  canKeep = true;
 
   // rest: Held or Done, where it goes back to
   constructor(recorder, rest) {

@@ -1,12 +1,12 @@
-// The pitch tab: records a voice, draws it as a line over its wave, names the note, and plays it back.
+// The pitch tab: records a voice, draws it as a line over its wave, names the note, plays it back, and saves
+// it as a film.
 import { Microphone } from './mic.js';
 import { Playback } from './playback.js';
 import { Recorder } from './recorder.js';
 import { Transport } from './transport.js';
-import { Track } from './track.js';
-import { PitchView } from './pitch-view.js';
-import { PitchChart } from './pitch-chart.js';
-import { WaveStrip } from './wave-strip.js';
+import { PitchScene } from './pitch-scene.js';
+import { stageColours } from './stage-colours.js';
+import { Keeper, canShare } from './keeper.js';
 import { WakeLock } from './wake-lock.js';
 import { midiToNoteName, midiToSingerName } from './notes.js';
 
@@ -23,7 +23,7 @@ const TROUBLES = {
   unsupported: ['이 브라우저에서는 녹음할 수 없어요', '크롬이나 사파리로 열어 주세요.'],
 };
 const HINT_PULL = '옆으로 밀어 들을 자리를 고르세요';
-const HINT_CUT = '최근 2분만 남습니다';
+const HINT_CUT = '최근 5분만 남습니다';
 const hintTrouble = (name) => `${TROUBLES[name][0]}. 지금까지의 녹음은 남아 있습니다.`;
 
 const $ = (id) => document.getElementById(id);
@@ -38,13 +38,18 @@ const el = {
   hint: $('pitch-hint'),
 };
 
-const nothing = new Track(); // to draw before there is a recording
-const chart = new PitchChart($('pitch-canvas'));
-const wave = new WaveStrip(el.wave);
-const recorder = new Recorder({ mic: new Microphone(), playback: new Playback(), wakeLock: new WakeLock(), onChange });
-const transport = new Transport($('transport'), { onPress: (button) => recorder.press(button) });
+const SHARPEST = 2; // pixels per pixel: more is work that nobody sees
 
-let view = new PitchView();
+const colours = stageColours(el.stage);
+const scene = new PitchScene({ chart: $('pitch-canvas'), wave: el.wave, colours });
+const keeper = new Keeper({ colours, wakeLock: new WakeLock(), onChange: onKeeperChange });
+const sharing = canShare();
+const recorder = new Recorder({ mic: new Microphone(), playback: new Playback(), wakeLock: new WakeLock(), onChange });
+const transport = new Transport($('transport'), {
+  onPress: (button) => recorder.press(button),
+  onKeep: (how) => (keeper.isBusy ? keeper.cancel() : keeper[how](recorder.take)),
+});
+
 let shownTake = null;
 let trouble = null;
 let hasPulled = false; // then they know how
@@ -54,13 +59,25 @@ let frame = 0;
 function onChange(state, newTrouble) {
   trouble = newTrouble;
   transport.showButtons(state.buttons);
+  if (!state.canKeep) keeper.cancel(); // singing comes first
   if (recorder.take !== shownTake) {
     shownTake = recorder.take;
-    view = new PitchView(); // another voice may be anywhere
-    measure();
+    scene.startOver();
   }
+  showKeepers();
   showMessage();
   nextFrame();
+}
+
+function onKeeperChange() {
+  showKeepers();
+  nextFrame();
+}
+
+function showKeepers() {
+  const can = recorder.state.canKeep;
+  const busy = keeper.isBusy;
+  transport.showKeepers({ save: can ? (busy ? '취소' : '저장') : null, share: can && sharing && !busy ? '공유' : null });
 }
 
 /* ---------- each picture ---------- */
@@ -71,34 +88,17 @@ function nextFrame() {
 }
 
 function tick() {
-  if (!view.width) return; // the page opened on the other tab: there is nothing to draw on yet
+  if (!scene.isReady) return; // the page opened on the other tab: there is nothing to draw on yet
   const time = performance.now() / 1000;
   const elapsed = Math.min(time - drawnAt, 0.1);
   drawnAt = time;
   recorder.tick(elapsed);
   const { take, cursor, state } = recorder;
-  const track = take?.track ?? nothing;
-  const last = track.at(cursor);
-  const heard = last?.sounding ? last : null;
-
-  // what is being sung nobody knows beforehand; of a recording, all that is on the screen should be in view
-  const inView = !state.live && showAllAround(track, cursor);
-  if (!inView && heard) view.follow(heard.point.midi, cursor);
-  const gliding = view.glide(elapsed);
-
-  chart.draw({ track, view, now: cursor, heard });
-  wave.draw({ take, view, now: cursor });
+  const { last, moving } = scene.draw({ take, cursor, elapsed, live: state.live });
   showNote(last);
   transport.showTime(cursor, take && state.buttons.play ? take.end : null);
   showHint();
-  if (state.moving || gliding) nextFrame();
-}
-
-// -> did it all fit?
-function showAllAround(track, cursor) {
-  const { from, to } = view.timesShown(cursor);
-  const span = track.span(from, to);
-  return span !== null && view.include(span);
+  if (state.moving || moving) nextFrame();
 }
 
 function showNote(last) {
@@ -122,6 +122,7 @@ function showHint() {
   const { take, state } = recorder;
   let text = '';
   if (take && trouble) text = hintTrouble(trouble);
+  else if (keeper.words) text = keeper.words;
   else if (take?.isCut) text = HINT_CUT;
   else if (take && !state.moving && !hasPulled) text = HINT_PULL;
   el.hint.hidden = !text;
@@ -139,9 +140,15 @@ function measure() {
   if (!width || !height) return; // the other tab is showing
   const style = getComputedStyle(el.stage);
   const number = (name) => Number(style.getPropertyValue(name));
-  view.resize(width, height, { rows: number('--rows'), seconds: number('--seconds'), headroom: number('--headroom') });
-  chart.resize(width, height);
-  wave.resize(width, el.wave.clientHeight);
+  scene.resize({
+    width,
+    height,
+    waveHeight: el.wave.clientHeight,
+    ratio: Math.min(window.devicePixelRatio || 1, SHARPEST),
+    rows: number('--rows'),
+    seconds: number('--seconds'),
+    headroom: number('--headroom'),
+  });
   nextFrame();
 }
 
@@ -154,7 +161,7 @@ function bindPulling() {
   });
   el.stage.addEventListener('pointermove', (e) => {
     if (from === null || e.clientX === from) return;
-    pull((from - e.clientX) / view.perSecond);
+    pull((from - e.clientX) / scene.view.perSecond);
     from = e.clientX;
   });
   const end = () => {

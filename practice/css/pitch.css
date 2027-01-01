@@ -81,6 +81,7 @@
   --side: 52px;
   --record: 72px;
   display: grid;
+  position: relative;
   grid-template-columns: var(--side) var(--record) var(--side);
   gap: 10px 32px;
   align-items: center;
@@ -111,6 +112,12 @@
   background: var(--rec);
 }
 .time-rec[hidden] { display: none; }
+
+/* beside the time: sharing at the left edge, saving at the right one */
+.keep { display: contents; }
+.keep button { position: absolute; top: 3px; padding: 0 4px; }
+.keep [data-keep="share"] { left: calc(var(--pad) - 4px); }
+.keep [data-keep="save"] { right: calc(var(--pad) - 4px); }
 
 .round {
   display: grid;
@@ -145,10 +152,15 @@
 .round-record[data-icon="pause"] { border-color: var(--rec); }
 .round-record:disabled { border-color: var(--navy-line); color: var(--navy-line); }
 
+/* from here on the names of the notes are bigger, see PitchChart */
+@container (min-width: 560px) {
+  .pitch-hint { left: 76px; }
+}
+
 @container (min-width: 720px) {
   .pitch-stage { --seconds: 8; --headroom: 136; --wave: 76px; }
   .pitch-current { padding-top: 22px; }
-  .pitch-hint { top: 20px; left: 76px; max-width: 24em; }
+  .pitch-hint { top: 20px; max-width: 24em; }
   .pitch-current strong { font-size: 4rem; }
   .pitch-current span { font-size: 1.125rem; }
   /* beside the buttons, which stay in the middle */
@@ -161,6 +173,8 @@
   }
   .time { grid-column: auto; justify-self: start; padding-left: 20px; }
   .time-rec { left: 0; right: auto; }
+  .keep { order: 1; justify-self: end; display: flex; gap: 28px; }
+  .keep button { position: static; }
 }
 
 @container (min-width: 1180px) {
@@ -175,20 +189,21 @@
   .pitch-current { padding-top: 8px; }
   .pitch-current strong { font-size: 2.25rem; }
   .transport { --side: 46px; --record: 60px; row-gap: 6px; padding-block: 8px 4px; }
+  .keep button { top: -3px; }
   .time { font-size: 1.125rem; }
 }
 
 /* a phone on its side: the buttons stand in a column under the thumb, so the chart keeps the height */
 @media (max-height: 460px) and (orientation: landscape) {
   .pitch { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 124px; }
-  .pitch-stage { --rows: 18; --headroom: 76; --wave: 44px; }
+  .pitch-stage { --rows: 18; --headroom: 92; --wave: 44px; }
   .pitch-current { padding-top: 8px; }
   .pitch-current strong { font-size: 2.25rem; }
   .transport {
     --side: 46px;
     --record: 60px;
     grid-template-columns: auto;
-    gap: 10px;
+    gap: 8px;
     align-content: center;
     justify-items: center;
     padding: 0 12px;
@@ -196,4 +211,6 @@
   .time { justify-self: center; padding-left: 0; font-size: 1.125rem; }
   .time-rec { left: auto; right: calc(100% + 6px); width: 8px; height: 8px; margin-top: -4px; }
   .time-total { display: none; }
+  .keep { order: 1; justify-self: center; display: flex; gap: 20px; min-height: 44px; }
+  .keep button { position: static; }
 }

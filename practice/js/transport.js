@@ -1,4 +1,4 @@
-// The time and the three buttons of the recorder. Which faces the buttons have is for the recorder to say.
+// The time, the three buttons of the recorder, and what can be done with a recording. Which faces the buttons have is for the recorder to say.
 
 // 5.94 -> '00:05.9', split where the meaningful digits begin
 export function splitTime(seconds) {
@@ -10,9 +10,12 @@ export function splitTime(seconds) {
 }
 
 export class Transport {
-  constructor(root, { onPress }) {
+  // onKeep('save' or 'share')
+  constructor(root, { onPress, onKeep }) {
     this.buttons = [...root.querySelectorAll('[data-press]')];
     for (const button of this.buttons) button.addEventListener('click', () => onPress(button.dataset.press));
+    this.keepers = [...root.querySelectorAll('[data-keep]')];
+    for (const button of this.keepers) button.addEventListener('click', () => onKeep(button.dataset.keep));
     const part = (name) => root.querySelector(`.time-${name}`);
     this.rec = part('rec');
     this.zeros = part('zeros');
@@ -31,6 +34,15 @@ export class Transport {
       }
     }
     this.rec.hidden = faces.record?.icon !== 'pause';
+  }
+
+  // labels: { save, share }, null: not there now
+  showKeepers(labels) {
+    for (const button of this.keepers) {
+      const label = labels[button.dataset.keep];
+      button.hidden = !label;
+      if (label) setText(button, label);
+    }
   }
 
   // total: the length of the recording, or null while it is still growing

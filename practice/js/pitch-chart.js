@@ -1,26 +1,19 @@
 // Draws the chart: thin lines for the notes, and the voice across them. What it shows is decided elsewhere.
 import { isBlackKey, midiToNoteName } from './notes.js';
 
-const SHARPEST = 2; // pixels per pixel: more is work that nobody sees
 const SHADES = 6; // steps between a true and an off colour
 
 export class PitchChart {
-  constructor(canvas) {
+  // colours: see stageColours
+  constructor(canvas, colours) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    const style = getComputedStyle(canvas);
-    const colour = (name) => style.getPropertyValue(name).trim();
-    this.colours = {
-      ground: colour('--stage'),
-      label: colour('--stage-label'),
-      labelC: colour('--on-navy-soft'),
-      shades: blend(colour('--sound'), colour('--off'), SHADES),
-    };
-    this.font = style.fontFamily;
+    this.colours = colours;
+    this.shades = blend(colours.sound, colours.off, SHADES);
   }
 
-  resize(width, height) {
-    this.ratio = Math.min(window.devicePixelRatio || 1, SHARPEST);
+  resize(width, height, ratio) {
+    this.ratio = ratio;
     this.canvas.width = Math.round(width * this.ratio);
     this.canvas.height = Math.round(height * this.ratio);
     this.small = width < 560;
@@ -79,7 +72,7 @@ export class PitchChart {
     while (i < end) {
       // one stroke: as far as the line goes on in the same colour; it begins where the one before it ended
       const colour = shade(i);
-      ctx.strokeStyle = this.colours.shades[colour];
+      ctx.strokeStyle = this.shades[colour];
       ctx.beginPath();
       ctx.moveTo(...at(track.joins(i) ? i - 1 : i));
       ctx.lineTo(...at(i));
@@ -96,7 +89,7 @@ export class PitchChart {
     ctx.fill();
     ctx.beginPath();
     ctx.arc(x, y, this.small ? 6 : 7, 0, 2 * Math.PI);
-    ctx.fillStyle = this.colours.shades[shade];
+    ctx.fillStyle = this.shades[shade];
     ctx.fill();
   }
 
@@ -118,8 +111,8 @@ export class PitchChart {
       // a lit sharp takes the place of its neighbours' names
       if (!lit && note !== null && isBlackKey(note) && Math.abs(midi - note) === 1) continue;
       const isC = midi % 12 === 0;
-      ctx.font = `${lit || isC ? 700 : 500} ${this.small ? 12 : 14}px ${this.font}`;
-      ctx.fillStyle = lit ? '#fff' : isC ? colours.labelC : colours.label;
+      ctx.font = `${lit || isC ? 700 : 500} ${this.small ? 12 : 14}px ${colours.font}`;
+      ctx.fillStyle = lit ? '#fff' : isC ? colours.soft : colours.label;
       ctx.fillText(midiToNoteName(midi), this.labelWidth - 12, y + 0.5);
     }
   }
