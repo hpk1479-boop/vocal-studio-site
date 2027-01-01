@@ -31,18 +31,6 @@ export const SCALES = {
 
 export const SCALE_ORDER = ['five', 'nine', 'onehalf', 'repeat', 'leap', 'reverse'];
 
-const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-
-export function noteNameToMidi(name) {
-  const m = /^([A-G]#?)(-?\d+)$/.exec(name);
-  if (!m) throw new Error(`Invalid note name: ${name}`);
-  return (Number(m[2]) + 1) * 12 + NAMES.indexOf(m[1]);
-}
-
-export function midiToNoteName(midi) {
-  return `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
-}
-
 // what a note is called when it is sung, counted from the start note (do)
 const SYLLABLES = { 0: '도', 2: '레', 4: '미', 5: '파', 7: '솔', 9: '라', 11: '시' };
 

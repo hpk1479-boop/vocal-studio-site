@@ -1,5 +1,5 @@
 import { KEYS, WHITE_COUNT, drawKeys } from './keyboard.js';
-import { midiToNoteName } from './scales.js';
+import { midiToNoteName } from './notes.js';
 
 const OCTAVE = 7; // white keys
 

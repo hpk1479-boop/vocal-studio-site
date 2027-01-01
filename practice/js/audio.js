@@ -1,4 +1,4 @@
-import { midiToNoteName } from './scales.js';
+import { midiToNoteName } from './notes.js';
 
 // C, D#, F#, A of octaves 2-5, plus C6 (MIDI 36..84)
 export const SAMPLE_MIDIS = (() => {

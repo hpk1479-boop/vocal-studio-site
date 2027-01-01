@@ -52,4 +52,5 @@ export function bindFit(app, target) {
   window.addEventListener('orientationchange', schedule);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
   apply();
+  return apply; // measure again, when what is on the page has changed
 }

@@ -1,0 +1,91 @@
+/* The pitch tab: one dark field with the voice across it, and one button. It always fills the window. */
+.pitch {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: calc(100dvh - 60px - 12px); /* less the top bar and the space under .app */
+}
+.pitch[hidden] { display: none; }
+
+.pitch-stage {
+  --rows: 24; /* semitones from the bottom to the top */
+  --seconds: 6; /* from the left edge to the "now" line */
+  --headroom: 104; /* pixels: where the big note stands over that line, the line begins under it */
+  position: relative;
+  overflow: hidden;
+  background: var(--stage);
+  user-select: none;
+  touch-action: none; /* sideways is looking back */
+}
+.pitch-stage:focus-visible { outline-offset: -3px; }
+.pitch-canvas { display: block; width: 100%; height: 100%; }
+
+.pitch-current {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  justify-items: end;
+  padding: 14px var(--pad) 12px 28px;
+  background: linear-gradient(to right, transparent, var(--stage) 28px); /* no lines through the letters */
+  pointer-events: none;
+}
+.pitch-current[hidden] { display: none; }
+.pitch-current.quiet > * { opacity: 0.4; }
+.pitch-current > * { transition: opacity 0.25s; }
+.pitch-current strong { font-size: 2.75rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+.pitch-current span { min-height: 1.5em; margin-top: 4px; color: var(--on-navy-soft); font-size: 0.9375rem; }
+
+.pitch-message {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 72px var(--pad);
+  background: linear-gradient(transparent, var(--stage) 56px calc(100% - 56px), transparent);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.pitch-message[hidden] { display: none; }
+.pitch-message p { max-width: 26em; color: var(--on-navy-soft); }
+.pitch-message p:first-child { color: #fff; font-size: 1.375rem; font-weight: 700; line-height: 1.35; }
+
+.pitch-hint {
+  position: absolute;
+  left: 52px;
+  bottom: 8px;
+  padding: 4px 8px;
+  background: var(--stage);
+  color: var(--on-navy-soft);
+  font-size: 0.9375rem;
+  pointer-events: none;
+}
+
+.pitch-bar { padding: 14px var(--pad) 4px; }
+.pitch-bar .play { width: 100%; min-height: 56px; }
+
+@container (min-width: 720px) {
+  .pitch-stage { --seconds: 8; --headroom: 136; }
+  .pitch-current { padding-top: 22px; }
+  .pitch-hint { left: 76px; }
+  .pitch-current strong { font-size: 4rem; }
+  .pitch-current span { font-size: 1.125rem; }
+  .pitch-bar .play { width: 300px; }
+}
+
+@container (min-width: 1180px) {
+  .pitch-stage { --seconds: 12; --headroom: 0; }
+  .pitch-current strong { font-size: 5rem; }
+}
+
+/* a phone on its side: the button goes up beside the tabs, so the chart keeps the height */
+@media (max-height: 460px) and (orientation: landscape) {
+  .pitch { grid-template-rows: minmax(0, 1fr); }
+  .pitch-stage { --rows: 18; --headroom: 0; }
+  .pitch-current { padding: 12px var(--pad) 8px 8px; background: linear-gradient(to right, transparent, var(--stage) 8px); }
+  .pitch-current strong { font-size: 2.5rem; }
+  .pitch-bar { position: absolute; top: 8px; right: var(--pad); padding: 0; }
+  .pitch-bar .play { width: 128px; min-height: 44px; font-size: 1.0625rem; }
+}

@@ -1,6 +1,5 @@
-import { midiToNoteName } from './scales.js';
+import { midiToNoteName, isBlackKey } from './notes.js';
 
-const BLACK_PITCH_CLASSES = new Set([1, 3, 6, 8, 10]);
 const FIRST_KEY = 36; // C2: the lowest sample
 const LAST_KEY = 95; // B6: the piano samples end at C6, so keys further up would sound thin
 
@@ -31,7 +30,7 @@ export function layoutKeys(from, to) {
   const keys = [];
   let whiteIndex = 0;
   for (let midi = from; midi <= to; midi++) {
-    if (BLACK_PITCH_CLASSES.has(midi % 12)) {
+    if (isBlackKey(midi)) {
       keys.push({ midi, isBlack: true, pos: whiteIndex - 0.3, width: 0.6 });
     } else {
       keys.push({ midi, isBlack: false, pos: whiteIndex, width: 1 });

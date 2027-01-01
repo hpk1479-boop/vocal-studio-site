@@ -22,6 +22,7 @@ p { margin: 0; }
 :focus-visible { outline: 3px solid var(--sound); outline-offset: 3px; }
 
 .app {
+  position: relative;
   width: 100%;
   padding-bottom: 12px;
   zoom: var(--fit, 1); /* set by js/fit.js when the window is too short for the controls */
@@ -51,6 +52,22 @@ p { margin: 0; }
   cursor: pointer;
 }
 .quiet-btn:hover { text-decoration: underline; }
+
+.tabs { display: flex; gap: clamp(14px, 4cqw, 28px); margin: 0 auto 0 clamp(2px, 10cqw - 30px, 48px); }
+.tabs button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-block: 3px solid transparent;
+  background: none;
+  color: var(--on-navy-soft);
+  font: 600 1rem/1.2 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tabs button:hover { color: #fff; }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--yellow); color: #fff; font-weight: 700; }
+.app:not([data-tab="scale"]) #open-settings { visibility: hidden; }
 
 /* ---------- the two keyboards: the big one shows --visible of its white keys, the small one below shows them all ---------- */
 
@@ -296,6 +313,7 @@ p { margin: 0; }
   .top-note strong { font-size: 1.5rem; }
   .play { min-height: 56px; font-size: 1.25rem; }
   .controls { gap: 10px 22px; }
+  .topbar .logo { font-size: 1rem; }
   .scales button { gap: 4px; min-height: 64px; padding: 8px 12px; font-size: 0.9375rem; }
   .scales svg { height: 26px; }
   .field-label { margin-bottom: 0; }

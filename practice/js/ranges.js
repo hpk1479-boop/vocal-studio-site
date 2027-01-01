@@ -1,4 +1,5 @@
-import { SCALE_ORDER, midiToNoteName, noteNameToMidi } from './scales.js';
+import { SCALE_ORDER } from './scales.js';
+import { midiToNoteName, noteNameToMidi } from './notes.js';
 import { rangeFits } from './sequence.js';
 import { loadSaved, save } from './storage.js';
 
