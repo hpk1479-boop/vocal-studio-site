@@ -7,8 +7,9 @@ export function topRoot({ scaleId, high }) {
   return high - scaleSpan(scaleId);
 }
 
+// No scale chosen fits nowhere.
 export function rangeFits({ scaleId, low, high }) {
-  return low <= topRoot({ scaleId, high });
+  return scaleId !== null && low <= topRoot({ scaleId, high });
 }
 
 // Each round: the major chord of the start note (root, +4, +7) played together for one beat, one beat of rest, the

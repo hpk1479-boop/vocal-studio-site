@@ -1,7 +1,7 @@
-import { PIANO, midiToNoteName, isBlackKey } from './notes.js';
+import { KEYBOARD, midiToNoteName, isBlackKey } from './notes.js';
 
-const FIRST_KEY = PIANO.lowest;
-const LAST_KEY = PIANO.highest + 11; // the octave is finished, though up there the last sample gets thin
+const FIRST_KEY = KEYBOARD.lowest;
+const LAST_KEY = KEYBOARD.highest;
 
 // Places on the keyboard are counted in white keys from its left end: 0 is C2, 7 is C3, 7.5 is the middle of C3.
 

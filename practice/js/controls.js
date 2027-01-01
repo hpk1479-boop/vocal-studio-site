@@ -1,17 +1,28 @@
 // The controls of the scale tab that come more than once: a row of buttons with one chosen, and a slider.
 
 // value: which button is chosen at first. nameOf(button): what it stands for.
-export function bindChoice(buttons, { value, nameOf, onChoose }) {
-  const show = (chosen) => {
+export function bindChoice(buttons, options) {
+  bindRow(buttons, options, (pressed) => pressed);
+}
+
+// The same, but pressing the chosen one again lets go of it: then none is chosen, which is null.
+export function bindOptionalChoice(buttons, options) {
+  bindRow(buttons, options, (pressed, chosen) => (pressed === chosen ? null : pressed));
+}
+
+function bindRow(buttons, { value, nameOf, onChoose }, next) {
+  let chosen = value;
+  const show = () => {
     for (const b of buttons) b.setAttribute('aria-pressed', String(nameOf(b) === chosen));
   };
   for (const b of buttons) {
     b.addEventListener('click', () => {
-      show(nameOf(b));
-      onChoose(nameOf(b));
+      chosen = next(nameOf(b), chosen);
+      show();
+      onChoose(chosen);
     });
   }
-  show(value);
+  show();
 }
 
 // value: where the slider starts. onInput(value) runs when the player moves it.

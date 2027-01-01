@@ -8,21 +8,23 @@ const VOLUME_KEY = 'vocal-scale-volume';
 const isVolume = (v) => Number.isFinite(v) && v >= 0 && v <= MAX_VOLUME;
 
 export class Setup {
-  scaleId = 'onehalf';
+  scaleId = null; // none: a key of the piano is just that note
   direction = 'auto';
   notesPerSecond = 3;
-  low = 0; // the range comes with the scale
-  high = 0;
+  low = null; // the range comes with the scale
+  high = null;
   #volume;
 
   constructor(ranges = new ScaleRanges(), savedVolume = loadSaved(VOLUME_KEY)) {
     this.ranges = ranges;
     this.#volume = isVolume(savedVolume) ? savedVolume : 100;
-    this.useDefaultRange();
   }
 
-  useDefaultRange() { Object.assign(this, this.ranges.get(this.scaleId)); }
+  useDefaultRange() {
+    Object.assign(this, this.scaleId === null ? { low: null, high: null } : this.ranges.get(this.scaleId));
+  }
 
+  // id: null for none
   chooseScale(id) {
     this.scaleId = id;
     this.useDefaultRange();

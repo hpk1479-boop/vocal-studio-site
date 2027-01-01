@@ -52,6 +52,7 @@
   <link rel="modulepreload" href="./js/readout.js">
   <link rel="modulepreload" href="./js/recital.js">
   <link rel="modulepreload" href="./js/recorder.js">
+  <link rel="modulepreload" href="./js/routes.js">
   <link rel="modulepreload" href="./js/scale-shape.js">
   <link rel="modulepreload" href="./js/scale-tab.js">
   <link rel="modulepreload" href="./js/scales.js">
@@ -110,12 +111,12 @@
 
         <div class="field">
           <label class="field-label" for="low">최저음</label>
-          <select id="low" class="select"></select>
+          <select id="low" class="select"><option value="" hidden>–</option></select>
         </div>
 
         <div class="field">
           <label class="field-label" for="high">최고음</label>
-          <select id="high" class="select"></select>
+          <select id="high" class="select"><option value="" hidden>–</option></select>
         </div>
 
         <div class="field field-direction">
@@ -143,8 +144,9 @@
     <details class="help">
       <summary>처음이세요?</summary>
       <div class="help-body">
+        <p>스케일을 고르지 않고 건반을 누르면 그 음만 피아노처럼 울립니다(누르고 있는 동안 이어지고, 떼면 사라집니다). 스케일을 고르고 건반을 누르면 그 음에서 스케일을 한 번 연주합니다. 이때는 최저음·최고음과 상관없이 원하는 음에서 됩니다. 연주되는 중에 다른 건반을 누르면 바로 그 음에서 다시 시작합니다. 고른 스케일을 한 번 더 누르면 해제됩니다. 아래 작은 건반을 좌우로 끌면 다른 음역의 건반이 보입니다.</p>
         <p>스케일을 고르면 그 스케일의 기본 음역이 들어갑니다. 최저음과 최고음은 그때그때 바꿀 수 있고, 기본 음역은 맨 위의 "설정"에서 바꿉니다. 재생을 누르면 피아노가 같은 패턴을 반복해서 연주합니다. 상향은 낮은 음에서 시작해 반음씩 올라가고, 하향은 높은 음에서 시작해 반음씩 내려옵니다. 자동은 최저음에서 올라가다가 최고음에 닿으면 하향으로 바뀌어 다시 내려옵니다. 속도는 1초에 치는 음의 개수입니다. 아래 계이름에서 "도"는 시작음입니다. 매번 시작음의 도·미·솔 화음을 먼저 함께 쳐서 길게 울리고, 한 박 뒤에 스케일을 연주하고, 한 박 쉬고 다음 시작음으로 넘어갑니다.</p>
-        <p>건반을 누르면 그 음이 피아노처럼 울립니다(누르고 있는 동안 이어지고, 떼면 사라집니다). 아래 작은 건반을 좌우로 끌면 다른 음역의 건반이 보입니다. 스케일이 연주되는 중에 건반을 누르면 그 음이 새 시작음이 되어, 거기서부터 같은 스케일을 이어서 연주합니다. 최저음·최고음 범위에서 패턴이 끝까지 들어가는 음만 새 시작음이 됩니다. 연주되는 중에 스케일을 바꾸면 그 스케일의 기본 음역으로 바로 다시 시작합니다.</p>
+        <p>재생으로 연주하는 중에 건반을 누르면 그 음이 새 시작음이 되어, 거기서부터 같은 스케일을 반음씩 이어서 연주합니다. 이때는 최저음·최고음 범위에서 패턴이 끝까지 들어가는 음만 새 시작음이 됩니다. 연주되는 중에 스케일을 바꾸면 그 스케일의 기본 음역으로 바로 다시 시작하고, 고른 스케일을 한 번 더 눌러 해제하면 연주가 멈춥니다.</p>
         <p>맨 위의 "녹음"을 누르면 노래를 녹음하면서 음을 이름과 선으로 볼 수 있습니다. 가운데 빨간 버튼이 녹음이고, 녹음하는 동안 누르면 일시정지, 다시 누르면 이어서 녹음합니다. 길게 낸 음이 반음 사이로 벗어나면 선이 산호색으로 바뀝니다. 녹음을 멈춘 뒤에는 선이나 파형을 옆으로 밀어 놓고 그 자리부터 들을 수 있습니다. 최근 <span id="kept-minutes"></span>까지 이 기기에만 남고, 새로 녹음하거나 창을 닫으면 지워지니 남길 녹음은 "저장"을 누르세요. 움직이는 선과 소리가 함께 담긴 영상으로 저장됩니다. 아이폰에서 소리가 안 나면 옆면의 무음 스위치를 확인해 주세요.</p>
         <ul id="scale-help"></ul>
       </div>

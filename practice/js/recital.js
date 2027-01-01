@@ -1,13 +1,15 @@
-// A run of the scale: waiting, loading or playing. Every state is an object that knows what a press, another setting
+// Playing the scale: waiting, loading or playing. What is played is a route, see routes.js. Every state is an object that knows what a press, another setting
 // or a pressed key means to it. The recorder of the other tab is built the same way.
 import { Player } from './player.js';
-import { firstRoot, nextRoot, buildRound, stepMidis } from './sequence.js';
+import { buildRound, stepMidis } from './sequence.js';
+import { Run, Once } from './routes.js';
 
 const LAST_NOTE = 300; // ms: the last note may finish before the screen goes back
 
 class State {
   isRunning = false;
-  followsSettings = false; // does the page show where a run would start?
+  followsSettings = false; // is the page free to show changed settings?
+  showsStart = false; // does the page go to where a run would start?
   message = null; // what to tell the player meanwhile: 'loading'
 
   constructor(recital) {
@@ -19,16 +21,36 @@ class State {
   play() {}
   stop() {}
   restart() {}
-  startFrom() { return false; } // is the pressed key taken as the new start note?
+  startFrom() { return false; } // is the pressed key taken as the start note?
   interrupt() { this.stop(); } // the speaker is gone
+
+  begin(route) { this.recital.go(new Loading(this.recital, route)); }
+
+  // begins the route if the scale has room there, and says so if not
+  take(route) {
+    const { setup, view } = this.recital;
+    const fits = Boolean(route.first(setup));
+    if (fits) this.begin(route);
+    else view.onOutside(route.root, route.edge);
+    return fits;
+  }
 }
 
 class Waiting extends State {
   followsSettings = true;
 
-  play() {
-    if (firstRoot(this.recital.setup)) this.recital.go(new Loading(this.recital));
+  // route: what was played before
+  constructor(recital, route = new Run()) {
+    super(recital);
+    this.showsStart = route.returns;
   }
+
+  play() {
+    const run = new Run();
+    if (run.first(this.recital.setup)) this.begin(run);
+  }
+
+  startFrom(root) { return this.recital.setup.scaleId !== null && this.take(new Once(root)); }
 }
 
 class Loading extends State {
@@ -36,19 +58,27 @@ class Loading extends State {
   followsSettings = true;
   message = 'loading';
 
+  constructor(recital, route) {
+    super(recital);
+    this.route = route;
+    this.showsStart = route.returns;
+  }
+
   async enter() {
-    const { recital } = this;
+    const { recital, route } = this;
     try {
       await recital.piano.wake();
     } catch {
-      if (recital.state === this) recital.go(new Waiting(recital), 'failed');
+      if (recital.state === this) recital.go(new Waiting(recital, route), 'failed');
       return;
     }
     if (recital.state !== this) return; // stopped meanwhile
-    recital.go(firstRoot(recital.setup) ? new Playing(recital) : new Waiting(recital));
+    recital.go(route.first(recital.setup) ? new Playing(recital, route) : new Waiting(recital, route));
   }
 
-  stop() { this.recital.go(new Waiting(this.recital)); }
+  stop() { this.recital.go(new Waiting(this.recital, this.route)); }
+
+  startFrom(root) { return this.take(this.route.from(root)); }
 }
 
 // It is handed to the player one round at a time. When a round is done the next one is worked out from the settings
@@ -59,18 +89,19 @@ class Playing extends State {
   #shownRoot = null;
   #timers = new Set();
 
-  constructor(recital) {
+  constructor(recital, route) {
     super(recital);
+    this.route = route;
     this.player = new Player({
       piano: recital.piano,
       onNote: (...note) => this.#show(...note),
-      onEnd: () => this.#later(() => recital.go(new Waiting(recital), 'finished'), LAST_NOTE),
+      onEnd: () => this.#later(() => recital.go(new Waiting(recital, this.route), 'finished'), LAST_NOTE),
     });
   }
 
   enter() {
     this.recital.wakeLock.hold();
-    this.#begin(firstRoot(this.recital.setup));
+    this.begin(this.route);
   }
 
   leave() {
@@ -79,28 +110,21 @@ class Playing extends State {
     this.recital.wakeLock.release();
   }
 
-  stop() { this.recital.go(new Waiting(this.recital)); }
+  stop() { this.recital.go(new Waiting(this.recital, this.route)); }
 
-  interrupt() { this.recital.go(new Waiting(this.recital), 'lost'); }
+  interrupt() { this.recital.go(new Waiting(this.recital, this.route), 'lost'); }
 
-  restart() {
-    const first = firstRoot(this.recital.setup);
-    if (first) this.#begin(first);
-  }
+  restart() { this.take(this.route.again()); }
 
-  startFrom(root) {
-    const first = firstRoot({ ...this.recital.setup, fromRoot: root });
-    if (first) this.#begin(first);
-    else this.recital.view.onOutside(root);
-    return Boolean(first);
-  }
+  startFrom(root) { return this.take(this.route.from(root)); }
 
-  // cuts off what is playing and goes on with this round
-  #begin(round) {
+  // cuts off what is playing and goes on with this route
+  begin(route) {
     const { setup } = this.recital;
     this.#forget();
-    this.#round = round;
-    this.player.start(buildRound(setup.scaleId, round.root), {
+    this.route = route;
+    this.#round = route.first(setup);
+    this.player.start(buildRound(setup.scaleId, this.#round.root), {
       notesPerSecond: () => setup.notesPerSecond,
       more: () => this.#next(),
     });
@@ -108,7 +132,7 @@ class Playing extends State {
 
   #next() {
     const { setup } = this.recital;
-    const next = nextRoot({ ...setup, ...this.#round });
+    const next = this.route.next(setup, this.#round);
     if (!next) return null;
     this.#round = next;
     return buildRound(setup.scaleId, next.root);
@@ -116,12 +140,12 @@ class Playing extends State {
 
   // The player works a little ahead. The page shows a note when it is heard.
   #show(step, when, length) {
-    const { view, piano } = this.recital;
+    const { view, piano, setup } = this.recital;
     const midis = stepMidis(step);
     const start = piano.msUntilHeard(when);
     this.#later(() => {
       if (step.root !== this.#shownRoot) {
-        view.onRound(step.root, this.#shownRoot);
+        view.onRound(step.root, this.route.progress(setup, step.root, this.#shownRoot));
         this.#shownRoot = step.root;
       }
       view.onLight(midis, true);
@@ -147,7 +171,8 @@ class Playing extends State {
 
 export class Recital {
   // setup: the settings, read as they are at each moment.
-  // view: { onChange(state, news), onRound(root, before), onLight(midis, on), onDark(), onOutside(root) }
+  // view: { onChange(state, news), onRound(root, progress), onLight(midis, on), onDark(), onOutside(root, edge) }
+  // progress and edge: see routes.js
   // news: why it stopped by itself: 'finished', 'failed' (no sounds) or 'lost' (no speaker)
   constructor({ piano, setup, wakeLock, view }) {
     Object.assign(this, { piano, setup, wakeLock, view });
@@ -165,9 +190,10 @@ export class Recital {
 
   stop() { this.state.stop(); }
 
-  // from the beginning, when it plays: another scale starts at once
+  // when it plays: another scale starts at once
   restart() { this.state.restart(); }
 
+  // A key of the piano was pressed. False: it is just a key and has to sound by itself.
   startFrom(root) { return this.state.startFrom(root); }
 
   interrupt() { this.state.interrupt(); }

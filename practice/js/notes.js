@@ -2,6 +2,7 @@
 
 // what the piano has sounds for, and what a voice is read over
 export const PIANO = { lowest: 36, highest: 84 }; // C2 to C6
+export const KEYBOARD = { lowest: PIANO.lowest, highest: PIANO.highest + 11 }; // the octave is finished, though up there the last sample gets thin
 export const VOICE = { lowest: 28, highest: 88 }; // E1 to E6
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];

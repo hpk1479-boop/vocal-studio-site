@@ -2,7 +2,7 @@
 // (piano.js), when is for the recital (recital.js), and the settings live in setup.js.
 import { SCALES, SCALE_ORDER, patternNotes } from './scales.js';
 import { midiToNoteName } from './notes.js';
-import { firstRoot, placeInRun } from './sequence.js';
+import { firstRoot } from './sequence.js';
 import { Piano } from './piano.js';
 import { Recital } from './recital.js';
 import { Setup, MAX_VOLUME } from './setup.js';
@@ -10,12 +10,15 @@ import { Keyboard, keySpan } from './keyboard.js';
 import { MiniKeyboard } from './mini-keyboard.js';
 import { PlayButton } from './play-button.js';
 import { Readout } from './readout.js';
-import { bindChoice, bindSlider } from './controls.js';
+import { bindChoice, bindOptionalChoice, bindSlider } from './controls.js';
 import { drawShape } from './scale-shape.js';
 import { fillNoteSelect } from './ranges.js';
 import { SettingsDialog } from './settings.js';
 import { WakeLock } from './wake-lock.js';
 
+const HOME = keySpan(48, 71); // C3 to B4: what shows when the page opens
+
+const NO_SCALE = '스케일을 골라 주세요.';
 const TOO_NARROW = '음역이 너무 좁아요. 최저음과 최고음 간격을 넓혀 주세요.';
 const MESSAGES = { loading: '로딩 중…' };
 const NEWS = {
@@ -24,13 +27,26 @@ const NEWS = {
   lost: { text: '소리가 끊겨서 멈췄어요. 재생을 다시 눌러 주세요.', kind: 'warn' },
 };
 
+// a start note from which the scale has no room, by what it runs out of, see routes.js
+const OUTSIDE = {
+  range: (note) => `${note}에서 시작하면 스케일이 최저음·최고음 범위를 벗어나요.`,
+  keyboard: (note) => `${note}에서 시작하면 너무 높아서 건반이 모자라요.`,
+};
+const PROGRESS = { up: '올라가는 중', down: '내려가는 중', once: '누른 음에서 한 번' };
+
 const $ = (id) => document.getElementById(id);
 const el = { scales: $('scales'), low: $('low'), high: $('high'), speed: $('speed'), volume: $('volume') };
 
 const setup = new Setup();
 const keyboard = new Keyboard($('keyboard'));
 const miniKeyboard = new MiniKeyboard($('mini-keyboard'), keyboard);
-const readout = new Readout({ note: $('start-note'), top: $('top-note'), status: $('status'), scale: $('now-scale') });
+const readout = new Readout({
+  note: $('start-note'),
+  top: $('top-note'),
+  topLine: $('top-note').parentElement,
+  status: $('status'),
+  scale: $('now-scale'),
+});
 const piano = new Piano({ volume: setup.volume, onLost: () => recital.interrupt() });
 const recital = new Recital({
   piano,
@@ -40,11 +56,12 @@ const recital = new Recital({
     onChange: (state, newNews) => {
       news = newNews;
       show();
+      if (state.showsStart) showStart();
     },
     onRound: showRound,
     onLight: (midis, on) => midis.forEach((midi) => keyboard.setActive(midi, on)),
     onDark: () => keyboard.clearActive(),
-    onOutside: (root) => readout.say(`${midiToNoteName(root)}에서 시작하면 스케일이 최저음·최고음 범위를 벗어나요.`, 'warn'),
+    onOutside: (root, edge) => readout.say(OUTSIDE[edge](midiToNoteName(root)), 'warn'),
   },
 });
 const playButton = new PlayButton($('play'), { onPlay: () => recital.play(), onStop: () => recital.stop() });
@@ -55,16 +72,23 @@ let news = null; // why it stopped by itself, see recital.js
 
 function show() {
   const { state } = recital;
-  const first = firstRoot(setup);
-  playButton.show({ running: state.isRunning, canPlay: Boolean(first) });
+  const canPlay = Boolean(firstRoot(setup));
+  playButton.show({ running: state.isRunning, canPlay });
   const { text, kind } = NEWS[news] ?? { text: MESSAGES[state.message] ?? '' };
-  if (!state.followsSettings) {
-    readout.say(text, kind);
-    return;
-  }
-  if (first) readout.say(text, kind);
-  else readout.say(TOO_NARROW, 'warn');
-  keyboard.centre(showPattern(first?.root ?? setup.low));
+  if (setup.scaleId === null) readout.say(text || NO_SCALE, kind);
+  else if (state.followsSettings && !canPlay) readout.say(TOO_NARROW, 'warn');
+  else readout.say(text, kind);
+}
+
+// where the play button would start
+function showStart() {
+  if (setup.scaleId === null) readout.showKey();
+  else moveTo(showPattern(firstRoot(setup)?.root ?? setup.low));
+}
+
+// The keyboard only moves when the pattern leaves the view, and never out of the player's hand.
+function moveTo(span) {
+  if (!miniKeyboard.dragging) keyboard.follow(span);
 }
 
 // the start and the highest note of the scale from here -> the stretch of keyboard it takes up
@@ -75,18 +99,10 @@ function showPattern(root) {
   return keySpan(Math.min(...notes), top);
 }
 
-// While it plays, the keyboard only moves when the pattern leaves the view, and never out of the player's hand.
-function showRound(root, before) {
-  const span = showPattern(root);
-  if (!miniKeyboard.dragging) keyboard.follow(span);
-  readout.say(roundStatus(root, before));
-}
-
-// "3 / 24" going one way; auto never ends, so it says which way it goes
-function roundStatus(root, before) {
-  const place = placeInRun(setup, root);
-  if (place) return `${place.index} / ${place.total}`;
-  return before !== null && root < before ? '내려가는 중' : '올라가는 중';
+// progress: "3 / 24", or a word for it, see routes.js
+function showRound(root, progress) {
+  moveTo(showPattern(root));
+  readout.say(PROGRESS[progress] ?? `${progress.index} / ${progress.total}`);
 }
 
 /* ---------- controls ---------- */
@@ -96,11 +112,14 @@ function settingsChanged() {
   if (!recital.state.followsSettings) return;
   news = null;
   show();
+  showStart();
 }
 
 function showRange() {
-  el.low.value = String(setup.low);
-  el.high.value = String(setup.high);
+  for (const end of ['low', 'high']) {
+    el[end].value = String(setup[end] ?? '');
+    el[end].disabled = setup.scaleId === null;
+  }
 }
 
 function bindScales() {
@@ -111,13 +130,14 @@ function bindScales() {
     b.append(drawShape(id), SCALES[id].label);
     el.scales.appendChild(b);
   }
-  bindChoice([...el.scales.children], {
+  bindOptionalChoice([...el.scales.children], {
     value: setup.scaleId,
     nameOf: (b) => b.dataset.scale,
     onChoose: (id) => {
       setup.chooseScale(id);
       showRange();
-      recital.restart(); // another scale starts at once, like a pressed key
+      if (id === null) recital.stop();
+      else recital.restart(); // another scale starts at once, like a pressed key
       settingsChanged();
     },
   });
@@ -173,13 +193,21 @@ function bindSettings() {
 
 const held = new Map(); // pointerId -> a pressed key of the piano
 
-// While a scale is playing, a pressed key becomes the new start note and the scale goes on from there. Its first note
-// is the pressed one, so the key itself does not sound.
+// On a touch screen the browser allows the first sound only when the finger is lifted, see Piano.press. A failure is
+// reported by the recital.
+const SCALE_KEY = { up: () => piano.wake().catch(() => {}) };
+
+// With a scale chosen, a pressed key is its start note: the scale is played from there, and a run goes on from there.
+// Its first note is the pressed one, so the key itself does not sound.
 function keyDown(midi, pointerId) {
   keyboard.setPressed(midi, true);
-  if (recital.startFrom(midi)) return;
+  if (recital.startFrom(midi)) {
+    held.set(pointerId, SCALE_KEY);
+    return;
+  }
   const key = piano.press(midi);
   held.set(pointerId, key);
+  if (setup.scaleId === null) readout.showKey(midiToNoteName(midi));
   key.sounded.then(() => tell(null), () => tell('failed'));
 }
 
@@ -202,7 +230,9 @@ bindRange();
 bindDirection();
 bindSliders();
 bindSettings();
+keyboard.centre(HOME);
 show();
+showStart();
 
 export const scaleTab = {
   enter() {
