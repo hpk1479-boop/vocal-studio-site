@@ -1,6 +1,6 @@
-// The microphone. The sound is only looked at, moment by moment: nothing is recorded, kept or sent.
+// The microphone: open, its sound arrives in small pieces; closed, it is let go completely. Nothing leaves the device.
+import { useSoundFor } from './audio-session.js';
 
-const WINDOW = 0.04; // seconds of sound per look: a low C needs about three of its waves in it
 // What phones do to make speech clearer eats long sung notes, so all of it is off.
 const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
@@ -24,25 +24,24 @@ export class Microphone {
   #opening = 0;
   #stream = null;
   #ctx = null;
-  #analyser = null;
-  #samples = null;
+  #tap = null;
+  #listener = null;
 
-  // onLost() runs when it stops by itself: unplugged, or a phone call came in
-  constructor({ onLost }) {
-    this.onLost = onLost;
-  }
-
-  // Must be called inside a press: that is when browsers allow it. -> the sample rate, or null if it was closed
-  // meanwhile. Throws an Error whose `reason` is one of those above.
-  async open() {
+  // Must be called inside a press: that is when browsers allow it. sampleRate: to go on with an earlier recording.
+  // -> the sample rate, or null if it was closed meanwhile. Throws an Error whose `reason` is one of those above.
+  async open(sampleRate) {
     const mine = ++this.#opening;
     let ctx = null;
     let stream = null;
     try {
-      ctx = new AudioContext();
+      useSoundFor('play-and-record');
+      ctx = new AudioContext(sampleRate ? { sampleRate } : {});
       const awake = ctx.resume();
+      const ready = ctx.audioWorklet.addModule(new URL('./mic-worklet.js', import.meta.url));
+      ready.catch(() => {}); // reported below, unless the microphone fails first
       stream = await navigator.mediaDevices.getUserMedia({ audio: RAW });
-      await awake;
+      await Promise.all([awake, ready]);
+      if (mine === this.#opening) this.#connect(stream, ctx);
     } catch (error) {
       letGo(stream, ctx);
       if (mine !== this.#opening) return null;
@@ -52,33 +51,37 @@ export class Microphone {
       letGo(stream, ctx);
       return null;
     }
+    return ctx.sampleRate;
+  }
+
+  #connect(stream, ctx) {
+    const tap = new AudioWorkletNode(ctx, 'tap', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+    ctx.createMediaStreamSource(stream).connect(tap);
+    tap.connect(ctx.destination); // it puts out silence, but some browsers only run what leads somewhere
     this.#stream = stream;
     this.#ctx = ctx;
-    this.#analyser = ctx.createAnalyser();
-    this.#analyser.fftSize = 2 ** Math.ceil(Math.log2(ctx.sampleRate * WINDOW));
-    this.#samples = new Float32Array(this.#analyser.fftSize);
-    ctx.createMediaStreamSource(stream).connect(this.#analyser); // and no further: it must not come out of the speaker
+    this.#tap = tap;
     const lost = () => {
-      if (this.#ctx === ctx) this.onLost();
+      if (this.#ctx === ctx) this.#listener?.onLost();
     };
     stream.getAudioTracks()[0].addEventListener('ended', lost);
     ctx.addEventListener('statechange', () => {
       if (ctx.state !== 'running') lost();
     });
-    return ctx.sampleRate;
   }
 
-  // the most recent moment of sound
-  read() {
-    this.#analyser.getFloatTimeDomainData(this.#samples);
-    return this.#samples;
+  // onSound(samples): the next piece. onLost(): it stopped by itself, unplugged or for a phone call.
+  listen(listener) {
+    this.#listener = listener;
+    this.#tap.port.onmessage = ({ data }) => this.#listener?.onSound(data);
   }
 
   close() {
     this.#opening++;
     const [stream, ctx] = [this.#stream, this.#ctx];
-    this.#stream = this.#ctx = this.#analyser = null;
+    this.#stream = this.#ctx = this.#tap = this.#listener = null;
     letGo(stream, ctx);
+    useSoundFor('auto');
   }
 }
 

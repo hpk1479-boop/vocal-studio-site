@@ -12,20 +12,20 @@ const TRUE_WITHIN = 0.25; // semitones from the nearest note
 const OFF_BEYOND = 0.4;
 const SETTLE = 0.1; // seconds to each side over which the colour is evened out, so that it does not flicker
 const NEXT_NOTE = 0.6; // the shown note changes only when the voice is clearly nearer to another
-const KEEP = 120; // seconds
+const LINGER = 1.5; // seconds a note stays readable after the voice has stopped
 
 const mean = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
 
 export class Track {
-  points = []; // { time, midi }, oldest first; where there was no voice there are none
-  note = null; // the note being sung, for the big letters
+  points = []; // { time, midi, note, line }, oldest first; where there was no voice there are none
+  #line = 0;
   #unproven = [];
 
   add(time, sound) {
     const last = this.points.at(-1);
     const near = (point) => point && time - point.time < SAME_BREATH && Math.abs(sound.midi - point.midi) < NEAR;
     if (!sound) return;
-    if (near(last) && passes(sound, GO_ON)) {
+    if (near(last) && last.line === this.#line && passes(sound, GO_ON)) {
       this.#unproven = [];
       this.#accept({ time, midi: sound.midi });
       return;
@@ -39,17 +39,36 @@ export class Track {
   }
 
   #accept(point) {
+    const before = this.last;
+    point.line = this.#line;
     this.points.push(point);
-    if (point.time - this.points[0].time > KEEP * 1.1) this.points.splice(0, this.indexAt(point.time - KEEP));
-    const middle = this.middle(this.points.length - 1);
-    if (this.note === null || Math.abs(middle - this.note) > NEXT_NOTE) this.note = Math.round(middle);
+    const middle = this.#judge(this.points.length - 1).middle;
+    point.note = before && Math.abs(middle - before.note) <= NEXT_NOTE ? before.note : Math.round(middle);
+  }
+
+  // The recording was interrupted here: what comes next is another line, however soon it comes.
+  cut() {
+    this.#line += 1;
+    this.#unproven = [];
+  }
+
+  forgetBefore(time) {
+    const count = this.indexAt(time);
+    if (count) this.points.splice(0, count);
   }
 
   get first() { return this.points[0] ?? null; }
 
   get last() { return this.points.at(-1) ?? null; }
 
-  isSinging(time) { return this.last !== null && time - this.last.time < SAME_BREATH; }
+  // What was heard at a moment: { point, index, sounding }, or null. The last note lingers for a little while.
+  at(time) {
+    const next = this.indexAt(time);
+    const index = this.points[next]?.time === time ? next : next - 1;
+    const point = this.points[index];
+    if (!point || time - point.time > LINGER) return null;
+    return { point, index, sounding: time - point.time < SAME_BREATH };
+  }
 
   // the first point at or after this time
   indexAt(time) {
@@ -65,16 +84,9 @@ export class Track {
 
   // is this point one line with the one before it?
   joins(index) {
-    return index > 0 && this.points[index].time - this.points[index - 1].time < SAME_BREATH;
-  }
-
-  // the note sung at some earlier moment, or null
-  noteAt(time) {
-    const index = this.indexAt(time);
-    const closest = [index - 1, index]
-      .filter((i) => this.points[i] && Math.abs(this.points[i].time - time) < SAME_BREATH / 2)
-      .sort((a, b) => Math.abs(this.points[a].time - time) - Math.abs(this.points[b].time - time))[0];
-    return closest === undefined ? null : Math.round(this.middle(closest));
+    if (index < 1) return false;
+    const [before, point] = [this.points[index - 1], this.points[index]];
+    return point.line === before.line && point.time - before.time < SAME_BREATH;
   }
 
   // the lowest and the highest pitch between two times, or null
@@ -82,8 +94,6 @@ export class Track {
     const midis = this.points.slice(this.indexAt(from), this.indexAt(to)).map((p) => p.midi);
     return midis.length ? { low: Math.min(...midis), high: Math.max(...midis) } : null;
   }
-
-  middle(index) { return this.#judge(index).middle; }
 
   // 0: on a note, or sliding. 1: held clearly beside one.
   off(index) {

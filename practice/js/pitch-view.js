@@ -1,4 +1,5 @@
-// Which pitches and which stretch of time the chart shows, and where on it each of them is.
+// Which pitches and which stretch of time the chart shows, and where on it each of them is. `now` is always the
+// moment at the upright line, be it just sung, being played or only looked at.
 
 const NOW_AT = 0.8; // the "now" line, from the left
 const EDGE = 3; // semitones: a voice this near to the top or the bottom moves the view
@@ -14,7 +15,6 @@ export class PitchView {
   rows = 24; // semitones from the bottom to the top
   seconds = 6; // from the left edge to the now line
   headroom = 0; // pixels at the top that the big note covers
-  back = 0; // seconds: how far the line has been pulled back to look at what was sung before
   #centre = START;
   #goal = START;
   #edgeSince = null;
@@ -32,12 +32,11 @@ export class PitchView {
 
   y(midi) { return this.height / 2 - ((midi - this.#centre) * this.height) / this.rows; }
 
-  x(time, now) { return this.nowX - (now - this.back - time) * this.perSecond; }
+  x(time, now) { return this.nowX - (now - time) * this.perSecond; }
 
   // the times at the left and the right edge
   timesShown(now) {
-    const right = now - this.back + (this.width - this.nowX) / this.perSecond;
-    return { from: now - this.back - this.seconds, to: right };
+    return { from: now - this.seconds, to: now + (this.width - this.nowX) / this.perSecond };
   }
 
   // every whole note in view, from the lowest
@@ -48,7 +47,7 @@ export class PitchView {
     return notes;
   }
 
-  // While someone sings. The first sound is simply in the middle; after that the view stays still as long as it can.
+  // While someone sings or a recording plays. The first sound is simply in the middle; after that the view stays still as long as it can.
   follow(midi, time) {
     if (!this.#met) {
       this.#met = true;
@@ -57,8 +56,7 @@ export class PitchView {
       return;
     }
     const half = this.rows / 2;
-    const top = Math.max(EDGE, (this.headroom * this.rows) / this.height);
-    if (midi >= this.#goal - half + EDGE && midi <= this.#goal + half - top) {
+    if (midi >= this.#goal - half + EDGE && midi <= this.#goal + half - Math.max(EDGE, this.#covered)) {
       this.#edgeSince = null;
       return;
     }
@@ -69,15 +67,18 @@ export class PitchView {
     this.#aim(midi > this.#goal ? midi - third : midi + third);
   }
 
-  // While looking back: have these pitches in view.
+  // While listening and looking back: have all of these pitches in view, clear of the big note. -> was there room?
   include({ low, high }) {
-    const reach = this.rows / 2 - 1;
-    if (high - this.#goal > reach || this.#goal - low > reach) this.#aim((low + high) / 2);
+    const highest = low + this.rows / 2 - 1; // where the middle may be at most, and at least
+    const lowest = high - this.rows / 2 + Math.max(this.#covered, 1);
+    if (lowest > highest) return false;
+    if (this.#goal > highest) this.#aim(Math.floor(highest));
+    else if (this.#goal < lowest) this.#aim(Math.ceil(lowest));
+    return true;
   }
 
-  pullBack(seconds, longest) {
-    this.back = Math.min(Math.max(this.back + seconds, 0), Math.max(longest, 0));
-  }
+  // semitones at the top that are behind the big note
+  get #covered() { return (this.headroom * this.rows) / this.height; }
 
   // one step of the glide; -> is it still moving?
   glide(elapsed) {

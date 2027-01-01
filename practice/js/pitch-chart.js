@@ -27,15 +27,18 @@ export class PitchChart {
     this.labelWidth = this.small ? 46 : 68;
   }
 
-  // note: the one to light up, or null
-  draw({ track, view, now, note }) {
+  // heard: what sounds at the upright line, see Track.at, or null
+  draw({ track, view, now, heard }) {
     const { ctx } = this;
+    const note = heard?.point.note ?? null;
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.fillStyle = this.colours.ground;
     ctx.fillRect(0, 0, view.width, view.height);
     this.#drawNotes(view, note);
     this.#drawNow(view);
     this.#drawVoice(track, view, now);
+    this.#drawVeil(view);
+    if (heard) this.#drawHead(view.y(heard.point.midi), view.nowX, this.#shade(track, heard.index));
     this.#drawLabels(view, note);
   }
 
@@ -52,6 +55,17 @@ export class PitchChart {
     this.ctx.fillRect(this.#crisp(view.nowX), view.headroom, 1, view.height - view.headroom);
   }
 
+  // what is still to come is paler
+  #drawVeil(view) {
+    const left = this.#crisp(view.nowX) + 1;
+    this.ctx.globalAlpha = 0.58;
+    this.ctx.fillStyle = this.colours.ground;
+    this.ctx.fillRect(left, 0, view.width - left, view.height);
+    this.ctx.globalAlpha = 1;
+  }
+
+  #shade(track, index) { return Math.round(track.off(index) * (SHADES - 1)); }
+
   #drawVoice(track, view, now) {
     const { ctx } = this;
     const { from, to } = view.timesShown(now);
@@ -59,7 +73,7 @@ export class PitchChart {
     ctx.lineWidth = this.small ? 4 : 5;
     ctx.lineCap = ctx.lineJoin = 'round';
     const at = (i) => [view.x(points[i].time, now), view.y(points[i].midi)];
-    const shade = (i) => Math.round(track.off(i) * (SHADES - 1));
+    const shade = (i) => this.#shade(track, i);
     const end = Math.min(track.indexAt(to) + 1, points.length);
     let i = Math.max(track.indexAt(from) - 1, 0);
     while (i < end) {
@@ -72,7 +86,6 @@ export class PitchChart {
       for (i++; i < end && track.joins(i) && shade(i) === colour; i++) ctx.lineTo(...at(i));
       ctx.stroke();
     }
-    if (view.back === 0 && track.isSinging(now)) this.#drawHead(at(points.length - 1)[1], view.nowX, shade(points.length - 1));
   }
 
   #drawHead(y, x, shade) {

@@ -21,7 +21,7 @@
       <a class="logo" href="../">김화평의 <em>보컬</em>스튜디오</a>
       <div class="tabs" role="tablist" aria-label="연습">
         <button id="tab-scale" type="button" role="tab" aria-controls="panel-scale" aria-selected="true">스케일</button>
-        <button id="tab-pitch" type="button" role="tab" aria-controls="panel-pitch" aria-selected="false" tabindex="-1">음높이</button>
+        <button id="tab-pitch" type="button" role="tab" aria-controls="panel-pitch" aria-selected="false" tabindex="-1">녹음</button>
       </div>
       <button id="open-settings" class="quiet-btn" type="button">설정</button>
     </header>
@@ -87,7 +87,7 @@
       <div class="help-body">
         <p>스케일을 고르면 그 스케일의 기본 음역이 들어갑니다. 최저음과 최고음은 그때그때 바꿀 수 있고, 기본 음역은 맨 위의 "설정"에서 바꿉니다. 재생을 누르면 피아노가 같은 패턴을 반복해서 연주합니다. 상향은 낮은 음에서 시작해 반음씩 올라가고, 하향은 높은 음에서 시작해 반음씩 내려옵니다. 자동은 최저음에서 올라가다가 최고음에 닿으면 하향으로 바뀌어 다시 내려옵니다. 속도는 1초에 치는 음의 개수입니다. 아래 계이름에서 "도"는 시작음입니다. 매번 시작음의 도·미·솔 화음을 먼저 함께 쳐서 길게 울리고, 한 박 뒤에 스케일을 연주하고, 한 박 쉬고 반음 위로 넘어갑니다.</p>
         <p>건반을 누르면 그 음이 피아노처럼 울립니다(누르고 있는 동안 이어지고, 떼면 사라집니다). 아래 작은 건반을 좌우로 끌면 다른 음역의 건반이 보입니다. 스케일이 연주되는 중에 건반을 누르면 그 음이 새 시작음이 되어, 거기서부터 같은 스케일을 이어서 연주합니다. 최저음·최고음 범위에서 패턴이 끝까지 들어가는 음만 새 시작음이 됩니다. 연주되는 중에 스케일을 바꾸면 그 스케일의 기본 음역으로 바로 다시 시작합니다.</p>
-        <p>맨 위의 "음높이"를 누르면 마이크로 들은 노래의 음이 이름과 선으로 나옵니다. 길게 낸 음이 반음 사이로 벗어나면 선이 산호색으로 바뀝니다. 멈춘 뒤에 선을 옆으로 밀면 지나간 부분이 보입니다.</p>
+        <p>맨 위의 "녹음"을 누르면 노래를 녹음하면서 음을 이름과 선으로 볼 수 있습니다. 가운데 빨간 버튼이 녹음이고, 녹음하는 동안 누르면 일시정지, 다시 누르면 이어서 녹음합니다. 길게 낸 음이 반음 사이로 벗어나면 선이 산호색으로 바뀝니다. 녹음을 멈춘 뒤에는 선이나 파형을 옆으로 밀어 놓고 그 자리부터 들을 수 있습니다. 최근 2분까지 이 기기에만 남고, 새로 녹음하거나 창을 닫으면 지워집니다. 아이폰에서 소리가 안 나면 옆면의 무음 스위치를 확인해 주세요.</p>
         <ul>
           <li><strong>5도 스케일</strong> 도레미파솔파미레도</li>
           <li><strong>9도 스케일</strong> 도레미파솔라시도레도시라솔파미레도</li>
@@ -105,19 +105,30 @@
     </div>
 
     <div id="panel-pitch" class="pitch" role="tabpanel" aria-labelledby="tab-pitch" hidden>
-      <div id="pitch-stage" class="pitch-stage" tabindex="0" role="group" aria-label="부른 음높이. 멈춘 뒤 왼쪽과 오른쪽 화살표로 지나간 부분을 봅니다">
+      <div id="pitch-stage" class="pitch-stage" tabindex="0" role="group" aria-label="부른 음높이와 소리 크기. 멈춘 뒤 왼쪽과 오른쪽 화살표로 들을 자리를 고릅니다">
+        <div id="pitch-field" class="pitch-field">
         <canvas id="pitch-canvas" class="pitch-canvas" aria-hidden="true"></canvas>
         <div id="pitch-current" class="pitch-current" hidden>
           <strong id="pitch-note"></strong>
           <span id="pitch-singer"></span>
         </div>
         <div id="pitch-message" class="pitch-message" role="status" aria-live="polite"></div>
-        <p id="pitch-hint" class="pitch-hint" hidden>옆으로 밀면 지나간 부분이 보입니다</p>
+        <p id="pitch-hint" class="pitch-hint" role="status" hidden></p>
+        </div>
+        <canvas id="pitch-wave" class="pitch-wave" aria-hidden="true"></canvas>
       </div>
-      <div class="pitch-bar">
-        <button id="pitch-play" class="btn play" type="button">
-          <span class="face" data-face="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17L20.5 12z" fill="currentColor"/></svg>시작</span>
-          <span class="face" data-face="stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z" fill="currentColor"/></svg>멈춤</span>
+      <div id="transport" class="transport">
+        <p class="time"><span class="time-rec" hidden></span><span class="time-zeros"></span><span class="time-digits"></span><span class="time-total"></span></p>
+        <button class="round" type="button" data-press="play" data-icon="play" aria-label="재생">
+          <svg data-icon="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+          <svg data-icon="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        </button>
+        <button class="round round-record" type="button" data-press="record" data-icon="record" aria-label="녹음">
+          <svg data-icon="record" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/></svg>
+          <svg data-icon="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h3.5v15H6.5zM14 4.5h3.5v15H14z"/></svg>
+        </button>
+        <button class="round" type="button" data-press="stop" data-icon="stop" aria-label="정지">
+          <svg data-icon="stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/></svg>
         </button>
       </div>
     </div>

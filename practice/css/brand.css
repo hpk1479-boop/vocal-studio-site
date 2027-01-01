@@ -42,6 +42,7 @@
   --yellow: #e8b33f; /* what to press, and what is chosen */
   --sound: #7fb2ff; /* a note that is sounding */
   --off: #ff8a6a; /* a note held beside the true one */
+  --rec: #e5484d; /* recording, and nothing else */
   --stage: #110f26; /* the ground of the pitch chart */
   --stage-label: #8c88bd;
   --font: "Paperlogy", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;

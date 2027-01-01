@@ -1,30 +1,36 @@
-// The pitch tab: shows the note that is being sung, and draws the voice as a line.
+// The pitch tab: records a voice, draws it as a line over its wave, names the note, and plays it back.
 import { Microphone } from './mic.js';
-import { PitchFinder } from './pitch.js';
+import { Playback } from './playback.js';
+import { Recorder } from './recorder.js';
+import { Transport } from './transport.js';
 import { Track } from './track.js';
 import { PitchView } from './pitch-view.js';
 import { PitchChart } from './pitch-chart.js';
-import { PlayButton } from './play-button.js';
+import { WaveStrip } from './wave-strip.js';
 import { WakeLock } from './wake-lock.js';
 import { midiToNoteName, midiToSingerName } from './notes.js';
 
-const MSG_READY = ['시작을 누르고 노래해 보세요', '소리는 이 기기 안에서만 읽습니다. 녹음하거나 보내지 않습니다.'];
-const MSG_ASKING = ['마이크를 허용해 주세요', '브라우저가 묻는 창에서 허용을 누르면 바로 시작합니다.'];
-const MSG_LOST = ['마이크가 끊겼어요', '연결을 확인하고 시작을 다시 눌러 주세요.'];
-const MSG_FAILED = {
-  denied: ['마이크가 막혀 있어요', '브라우저의 사이트 설정에서 마이크를 허용하고 시작을 다시 눌러 주세요.'],
-  missing: ['마이크를 찾지 못했어요', '마이크나 이어폰을 꽂고 시작을 다시 눌러 주세요.'],
-  busy: ['다른 앱이 마이크를 쓰고 있어요', '통화나 녹음 앱을 닫고 시작을 다시 눌러 주세요.'],
-  'in-app': ['이 앱 안에서는 마이크를 쓸 수 없어요', '메뉴에서 "다른 브라우저로 열기"를 눌러 크롬이나 사파리로 열어 주세요.'],
-  unsupported: ['이 브라우저에서는 마이크를 쓸 수 없어요', '크롬이나 사파리로 열어 주세요.'],
+const MESSAGES = {
+  ready: ['녹음을 누르고 노래해 보세요', '소리는 이 기기에만 남고 어디로도 보내지 않습니다. 새로 녹음하거나 창을 닫으면 지워집니다.'],
+  asking: ['마이크를 허용해 주세요', '브라우저가 묻는 창에서 허용을 누르면 바로 녹음합니다.'],
 };
-
-const READ_EVERY = 0.012; // seconds: once per picture on most screens, every second one on a 120 Hz phone
-const FORGET_NOTE = 1.5; // seconds of silence until the big note is gone
+const TROUBLES = {
+  lost: ['마이크가 끊겼어요', '연결을 확인하고 녹음을 다시 눌러 주세요.'],
+  denied: ['마이크가 막혀 있어요', '브라우저의 사이트 설정에서 마이크를 허용하고 녹음을 다시 눌러 주세요.'],
+  missing: ['마이크를 찾지 못했어요', '마이크나 이어폰을 꽂고 녹음을 다시 눌러 주세요.'],
+  busy: ['다른 앱이 마이크를 쓰고 있어요', '통화나 녹음 앱을 닫고 녹음을 다시 눌러 주세요.'],
+  'in-app': ['이 앱 안에서는 마이크를 쓸 수 없어요', '메뉴에서 "다른 브라우저로 열기"를 눌러 크롬이나 사파리로 열어 주세요.'],
+  unsupported: ['이 브라우저에서는 녹음할 수 없어요', '크롬이나 사파리로 열어 주세요.'],
+};
+const HINT_PULL = '옆으로 밀어 들을 자리를 고르세요';
+const HINT_CUT = '최근 2분만 남습니다';
+const hintTrouble = (name) => `${TROUBLES[name][0]}. 지금까지의 녹음은 남아 있습니다.`;
 
 const $ = (id) => document.getElementById(id);
 const el = {
   stage: $('pitch-stage'),
+  field: $('pitch-field'),
+  wave: $('pitch-wave'),
   note: $('pitch-note'),
   singer: $('pitch-singer'),
   current: $('pitch-current'),
@@ -32,51 +38,28 @@ const el = {
   hint: $('pitch-hint'),
 };
 
-const seconds = () => performance.now() / 1000;
-
+const nothing = new Track(); // to draw before there is a recording
 const chart = new PitchChart($('pitch-canvas'));
-const mic = new Microphone({ onLost: () => stop(MSG_LOST) });
-const wakeLock = new WakeLock();
-const button = new PlayButton($('pitch-play'), { onPlay: start, onStop: () => stop() });
+const wave = new WaveStrip(el.wave);
+const recorder = new Recorder({ mic: new Microphone(), playback: new Playback(), wakeLock: new WakeLock(), onChange });
+const transport = new Transport($('transport'), { onPress: (button) => recorder.press(button) });
 
 let view = new PitchView();
-let track = new Track();
-let finder = null; // there is one while it listens
-let stoppedAt = 0;
-let readAt = 0;
+let shownTake = null;
+let trouble = null;
+let hasPulled = false; // then they know how
 let drawnAt = 0;
 let frame = 0;
 
-/* ---------- start and stop ---------- */
-
-async function start() {
-  button.show({ running: true, canPlay: true });
-  say(MSG_ASKING);
-  wakeLock.hold();
-  let sampleRate;
-  try {
-    sampleRate = await mic.open();
-  } catch (error) {
-    stop(MSG_FAILED[error.reason]);
-    return;
+function onChange(state, newTrouble) {
+  trouble = newTrouble;
+  transport.showButtons(state.buttons);
+  if (recorder.take !== shownTake) {
+    shownTake = recorder.take;
+    view = new PitchView(); // another voice may be anywhere
+    measure();
   }
-  if (sampleRate === null) return; // stopped while it asked
-  finder = new PitchFinder(sampleRate);
-  track = new Track();
-  view = new PitchView();
-  measure();
-  say(null);
-  nextFrame();
-}
-
-// What was sung stays on the screen.
-function stop(message = track.last ? null : MSG_READY) {
-  mic.close();
-  wakeLock.release();
-  if (finder) stoppedAt = seconds();
-  finder = null;
-  button.show({ running: false, canPlay: true });
-  say(message);
+  showMessage();
   nextFrame();
 }
 
@@ -88,79 +71,90 @@ function nextFrame() {
 }
 
 function tick() {
-  const time = seconds();
+  if (!view.width) return; // the page opened on the other tab: there is nothing to draw on yet
+  const time = performance.now() / 1000;
   const elapsed = Math.min(time - drawnAt, 0.1);
   drawnAt = time;
-  if (finder) {
-    listen(time);
-    view.glide(elapsed);
-    show(time, liveNote(time));
-    nextFrame();
-  } else {
-    const moving = view.glide(elapsed);
-    show(stoppedAt, track.noteAt(stoppedAt - view.back));
-    if (moving) nextFrame();
-  }
+  recorder.tick(elapsed);
+  const { take, cursor, state } = recorder;
+  const track = take?.track ?? nothing;
+  const last = track.at(cursor);
+  const heard = last?.sounding ? last : null;
+
+  // what is being sung nobody knows beforehand; of a recording, all that is on the screen should be in view
+  const inView = !state.live && showAllAround(track, cursor);
+  if (!inView && heard) view.follow(heard.point.midi, cursor);
+  const gliding = view.glide(elapsed);
+
+  chart.draw({ track, view, now: cursor, heard });
+  wave.draw({ take, view, now: cursor });
+  showNote(last);
+  transport.showTime(cursor, take && state.buttons.play ? take.end : null);
+  showHint();
+  if (state.moving || gliding) nextFrame();
 }
 
-function listen(time) {
-  if (time - readAt < READ_EVERY) return;
-  readAt = time;
-  track.add(time, finder.find(mic.read()));
-  if (track.isSinging(time)) view.follow(track.last.midi, time);
+// -> did it all fit?
+function showAllAround(track, cursor) {
+  const { from, to } = view.timesShown(cursor);
+  const span = track.span(from, to);
+  return span !== null && view.include(span);
 }
 
-// the note stays readable for a moment after the voice has stopped
-function liveNote(time) {
-  return track.last && time - track.last.time < FORGET_NOTE ? track.note : null;
+function showNote(last) {
+  el.current.hidden = !recorder.take;
+  el.current.classList.toggle('quiet', !last?.sounding);
+  setText(el.note, last ? midiToNoteName(last.point.note) : '–');
+  setText(el.singer, last ? midiToSingerName(last.point.note) : '');
 }
 
-function show(now, note) {
-  const sounding = finder ? track.isSinging(now) : note !== null;
-  chart.draw({ track, view, now, note: sounding ? note : null });
-  el.current.hidden = !finder && !track.last;
-  el.current.classList.toggle('quiet', !sounding);
-  setText(el.note, note === null ? '–' : midiToNoteName(note));
-  setText(el.singer, note === null ? '' : midiToSingerName(note));
+/* ---------- words ---------- */
+
+// two lines in the middle of the chart; never over a recording
+function showMessage() {
+  const lines = recorder.take ? null : (TROUBLES[trouble] ?? MESSAGES[recorder.state.message]);
+  el.message.hidden = !lines;
+  el.message.replaceChildren(...(lines ?? []).map((line) => Object.assign(document.createElement('p'), { textContent: line })));
+}
+
+// one line under a recording
+function showHint() {
+  const { take, state } = recorder;
+  let text = '';
+  if (take && trouble) text = hintTrouble(trouble);
+  else if (take?.isCut) text = HINT_CUT;
+  else if (take && !state.moving && !hasPulled) text = HINT_PULL;
+  el.hint.hidden = !text;
+  setText(el.hint, text);
 }
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-// two lines in the middle of the chart, or nothing
-function say(message) {
-  el.message.hidden = !message;
-  el.message.replaceChildren(...(message ?? []).map((line) => Object.assign(document.createElement('p'), { textContent: line })));
-  el.hint.hidden = Boolean(finder) || Boolean(message) || !track.last;
-}
-
-/* ---------- the size of the chart, and looking back ---------- */
+/* ---------- the size of the chart, and pulling it sideways ---------- */
 
 function measure() {
-  const { clientWidth: width, clientHeight: height } = el.stage;
+  const { clientWidth: width, clientHeight: height } = el.field;
   if (!width || !height) return; // the other tab is showing
   const style = getComputedStyle(el.stage);
-  view.resize(width, height, {
-    rows: Number(style.getPropertyValue('--rows')),
-    seconds: Number(style.getPropertyValue('--seconds')),
-    headroom: Number(style.getPropertyValue('--headroom')),
-  });
+  const number = (name) => Number(style.getPropertyValue(name));
+  view.resize(width, height, { rows: number('--rows'), seconds: number('--seconds'), headroom: number('--headroom') });
   chart.resize(width, height);
+  wave.resize(width, el.wave.clientHeight);
   nextFrame();
 }
 
-// pull the stopped line to the right to see what came before; the note under the upright line is named
-function bindLookingBack() {
+function bindPulling() {
   let from = null;
   el.stage.addEventListener('pointerdown', (e) => {
-    if (finder || !track.last || e.button > 0) return;
+    if (e.button > 0) return;
     from = e.clientX;
     el.stage.setPointerCapture(e.pointerId);
   });
   el.stage.addEventListener('pointermove', (e) => {
-    if (from === null || finder) return;
-    lookBack((e.clientX - from) / view.perSecond);
+    if (from === null || e.clientX === from) return;
+    pull((from - e.clientX) / view.perSecond);
     from = e.clientX;
   });
   const end = () => {
@@ -169,31 +163,29 @@ function bindLookingBack() {
   el.stage.addEventListener('pointerup', end);
   el.stage.addEventListener('pointercancel', end);
   el.stage.addEventListener('keydown', (e) => {
-    const step = { ArrowLeft: 0.25, ArrowRight: -0.25 }[e.key];
-    if (!step || finder || !track.last) return;
+    const step = { ArrowLeft: -0.25, ArrowRight: 0.25 }[e.key];
+    if (!step) return;
     e.preventDefault();
-    lookBack(step);
+    pull(step);
   });
 }
 
-function lookBack(by) {
-  view.pullBack(by, stoppedAt - track.first.time);
-  const { from, to } = view.timesShown(stoppedAt);
-  const span = track.span(from, to);
-  if (span) view.include(span);
+function pull(by) {
+  if (recorder.take) hasPulled = true;
+  recorder.drag(by);
   nextFrame();
 }
 
-bindLookingBack();
-new ResizeObserver(measure).observe(el.stage);
+bindPulling();
+new ResizeObserver(measure).observe(el.field);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') leave();
+  if (document.visibilityState === 'hidden') recorder.interrupt();
 });
-button.show({ running: false, canPlay: true });
-say(MSG_READY);
+onChange(recorder.state, null);
 
-function leave() {
-  if (button.running) stop();
-}
-
-export const pitchTab = { enter: measure, leave };
+export const pitchTab = {
+  enter: measure,
+  leave() {
+    recorder.interrupt(); // the microphone must not hear the piano of the other tab
+  },
+};
