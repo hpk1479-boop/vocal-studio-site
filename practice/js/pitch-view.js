@@ -4,8 +4,8 @@ const NOW_AT = 0.8; // the "now" line, from the left
 const EDGE = 3; // semitones: a voice this near to the top or the bottom moves the view
 const STAYED = 0.15; // seconds it has to be there first
 const GLIDE = 0.16; // seconds: how quickly the view gets there (two thirds of the way in this time)
-const LOWEST = 34; // C2 and C6 with a little room
-const HIGHEST = 86;
+const LOWEST = 26; // E1 and E6 with a little room
+const HIGHEST = 90;
 const START = 60; // C4, before anyone has sung
 
 export class PitchView {

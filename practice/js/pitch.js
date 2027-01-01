@@ -1,8 +1,8 @@
 // Finds the pitch in a short piece of sound (the McLeod pitch method: how well does the wave repeat after a given time?).
 // It only measures. Whether what it finds is a voice is for the track to say.
 
-const LOWEST_HZ = 65; // C2
-const HIGHEST_HZ = 1100; // just above C6
+const LOWEST_HZ = 40; // just below E1
+const HIGHEST_HZ = 1400; // just above E6
 const ENOUGH_HZ = 24000; // a voice needs no finer sound than this, and half the samples is a quarter of the work
 const NEARLY_BEST = 0.93; // the first hump this close to the best one is the note; later ones are octaves below it
 
