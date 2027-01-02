@@ -1,7 +1,10 @@
 import { SCALE_ORDER } from './scales.js';
-import { PIANO, midiToNoteName, noteNameToMidi } from './notes.js';
+import { PIANO, noteNameToMidi } from './notes.js';
 import { rangeFits } from './sequence.js';
 import { loadSaved, save } from './storage.js';
+
+// the two ends of a range, and what the page calls them
+export const ENDS = { low: '최저음', high: '최고음' };
 
 // The range each scale starts with until the player saves another one in the settings window.
 const BUILT_IN = {
@@ -53,15 +56,5 @@ export class ScaleRanges {
     }
     save(STORAGE_KEY, this.own);
     return changed;
-  }
-}
-
-// Fill a <select> with every note that can be chosen.
-export function fillNoteSelect(select) {
-  for (let m = PIANO.lowest; m <= PIANO.highest; m++) {
-    const o = document.createElement('option');
-    o.value = String(m);
-    o.textContent = midiToNoteName(m);
-    select.appendChild(o);
   }
 }

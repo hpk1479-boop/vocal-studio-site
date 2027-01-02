@@ -199,7 +199,7 @@ p { margin: 0; }
 .field-label output { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
 .field-direction { grid-column: 1 / -1; }
 
-.select {
+.note-field {
   width: 100%;
   min-height: 48px;
   padding: 0 26px 0 0;
@@ -209,12 +209,11 @@ p { margin: 0; }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9c7de' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right center / 20px no-repeat;
   color: #fff;
   font: 700 1.25rem var(--font);
-  appearance: none;
+  text-align: left;
   cursor: pointer;
 }
-.select:hover { border-color: var(--on-navy-soft); }
-.select:disabled { border-color: var(--navy-line); color: var(--on-navy-quiet); opacity: 1; cursor: default; }
-.select option { background: var(--navy); color: #fff; font-size: 1rem; }
+.note-field:hover { border-color: var(--on-navy-soft); }
+.note-field:disabled { border-color: var(--navy-line); color: var(--on-navy-quiet); opacity: 1; cursor: default; }
 
 .segmented { display: flex; border-bottom: 2px solid var(--navy-line); }
 .segmented button {
@@ -297,7 +296,7 @@ p { margin: 0; }
 .settings-title { margin: 0; font-size: 1.625rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
 .settings-section { margin: 18px 0 0; font-size: 1.0625rem; font-weight: 700; }
 .settings-note { margin: 4px 0 18px; color: var(--on-navy-soft); }
-.settings .select { border-color: #6d68a6; }
+.settings .note-field { border-color: #6d68a6; }
 .range-head, .range-row {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -312,6 +311,69 @@ p { margin: 0; }
 .settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 26px; }
 .settings-actions .btn { min-height: 48px; font-size: 1.0625rem; }
 .settings-reset { margin-right: auto; }
+
+/* ---------- the window where a note is chosen: one octave of keys to a row ---------- */
+
+.picker {
+  position: fixed;
+  inset: var(--top, 0) auto auto var(--left, 0);
+  width: 520px;
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: 0;
+  padding: 0;
+  border: 1px solid #5d5899;
+  border-radius: 6px;
+  background: var(--navy-up);
+  color: #fff;
+  box-shadow: 0 14px 44px rgba(8, 7, 18, 0.6);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.picker::backdrop { background: none; }
+.picker-body { padding: 18px 22px 22px; }
+.picker-title { margin: 0 0 14px; font-size: 1.25rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
+.picker-title small { margin-left: 8px; color: var(--on-navy-soft); font-size: 0.9375rem; font-weight: 400; letter-spacing: 0; }
+.picker-rows { display: grid; gap: 12px; }
+.picker-row { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 4px 14px; }
+.picker-octave { font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.picker-keys { position: relative; display: flex; height: 72px; user-select: none; }
+.picker-keys .key { cursor: pointer; touch-action: manipulation; }
+.picker-keys .key:focus-visible { z-index: 2; outline-offset: -3px; }
+.pick-name { color: #625f6e; font-size: 0.8125rem; font-weight: 600; pointer-events: none; }
+.picker-keys .white .pick-name { padding-bottom: 9px; }
+/* a black key is too narrow to be named all the time; it is when it is chosen or pointed at */
+.picker-keys .black { display: flex; align-items: flex-end; justify-content: center; height: 54%; } /* short, to leave room for the names */
+.picker-keys .black .pick-name { padding-bottom: 8px; color: #fff; font-size: 0.6875rem; visibility: hidden; }
+.picker-keys .black:is(:focus-visible, [aria-checked="true"]) .pick-name { visibility: visible; }
+.picker-keys .key[aria-checked="true"] { background: var(--yellow); box-shadow: inset 0 -6px 0 #c8942c; }
+.picker-keys .key[aria-checked="true"] .pick-name { color: var(--navy); font-weight: 800; }
+@media (hover: hover) {
+  .picker-keys .white:not([aria-checked="true"]):hover { background: #dcd9ee; }
+  .picker-keys .black:not([aria-checked="true"]):hover { background: #45425c; }
+  .picker-keys .black:hover .pick-name { visibility: visible; }
+}
+
+/* on a small screen it comes up from the bottom edge, see js/note-picker.js */
+.picker.sheet {
+  inset: auto 0 0;
+  width: min(100%, 560px);
+  margin-inline: auto;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  box-shadow: none;
+}
+.picker.sheet::backdrop { background: rgba(12, 11, 20, 0.7); }
+.picker.sheet .picker-body { padding: 18px 18px max(22px, env(safe-area-inset-bottom)); }
+@media (max-width: 559px) {
+  .picker-row { grid-template-columns: minmax(0, 1fr); }
+  .picker-octave { font-size: 0.9375rem; }
+}
+@media (max-height: 619px) {
+  .picker-rows { gap: 8px; }
+  .picker-title { margin-bottom: 10px; }
+  .picker-keys { height: 58px; }
+}
 
 /* ---------- sizes: by the width of .app, see above ---------- */
 
@@ -330,7 +392,7 @@ p { margin: 0; }
   .scales button { gap: 4px; min-height: 64px; padding: 8px 12px; font-size: 0.9375rem; }
   .scales svg { height: 26px; }
   .field-label { margin-bottom: 0; }
-  .select, .segmented button { min-height: 44px; }
+  .note-field, .segmented button { min-height: 44px; }
   .credit { margin-left: 0; }
 }
 

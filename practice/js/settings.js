@@ -1,23 +1,17 @@
 import { SCALES, SCALE_ORDER } from './scales.js';
 import { rangeFits } from './sequence.js';
-import { fillNoteSelect } from './ranges.js';
+import { ENDS } from './ranges.js';
+import { NoteField } from './note-field.js';
 
 const MSG_ROW_TOO_NARROW = '음역이 너무 좁아요. 간격을 넓혀 주세요.';
 
-function noteSelect(label) {
-  const select = document.createElement('select');
-  select.className = 'select';
-  select.setAttribute('aria-label', label);
-  fillNoteSelect(select);
-  return select;
-}
-
 // The window where the default range of each scale is changed. Nothing changes until 저장 is pressed.
 export class SettingsDialog {
-  // ranges: a ScaleRanges. onSaved(changedScaleIds) runs after new defaults are stored.
-  constructor(dialog, ranges, onSaved) {
+  // ranges: a ScaleRanges. picker: a NotePicker. onSaved(changedScaleIds) runs after new defaults are stored.
+  constructor(dialog, { ranges, picker }, onSaved) {
     this.dialog = dialog;
     this.ranges = ranges;
+    this.picker = picker;
     this.onSaved = onSaved;
     this.saveButton = dialog.querySelector('[data-settings="save"]');
     this.rows = new Map(SCALE_ORDER.map((id) => [id, this.#buildRow(id)]));
@@ -41,29 +35,31 @@ export class SettingsDialog {
     const name = document.createElement('span');
     name.className = 'range-name';
     name.textContent = label;
-    const low = noteSelect(`${label} 최저음`);
-    const high = noteSelect(`${label} 최고음`);
+    const fields = {};
+    for (const [end, title] of Object.entries(ENDS)) {
+      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'note-field' });
+      fields[end] = new NoteField(button, { picker: this.picker, title, scaleName: label, onChange: () => this.#check() });
+    }
     const warning = document.createElement('p');
     warning.className = 'range-warning';
     warning.setAttribute('role', 'status');
-    row.append(name, low, high, warning);
-    row.addEventListener('change', () => this.#check());
+    row.append(name, fields.low.button, fields.high.button, warning);
     this.dialog.querySelector('.range-rows').appendChild(row);
-    return { low, high, warning };
+    return { ...fields, warning };
   }
 
   #fill(rangeOf) {
     for (const [id, row] of this.rows) {
       const { low, high } = rangeOf(id);
-      row.low.value = String(low);
-      row.high.value = String(high);
+      row.low.note = low;
+      row.high.note = high;
     }
     this.#check();
   }
 
   #read(id) {
     const row = this.rows.get(id);
-    return { low: Number(row.low.value), high: Number(row.high.value) };
+    return { low: row.low.note, high: row.high.note };
   }
 
   #check() {

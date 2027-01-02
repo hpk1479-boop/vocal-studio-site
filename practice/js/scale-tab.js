@@ -12,7 +12,9 @@ import { PlayButton } from './play-button.js';
 import { Readout } from './readout.js';
 import { bindChoice, bindOptionalChoice, bindSlider } from './controls.js';
 import { drawShape } from './scale-shape.js';
-import { fillNoteSelect } from './ranges.js';
+import { ENDS } from './ranges.js';
+import { NoteField } from './note-field.js';
+import { NotePicker } from './note-picker.js';
 import { SettingsDialog } from './settings.js';
 import { WakeLock } from './wake-lock.js';
 
@@ -35,7 +37,7 @@ const OUTSIDE = {
 const PROGRESS = { up: '올라가는 중', down: '내려가는 중', once: '누른 음에서 한 번' };
 
 const $ = (id) => document.getElementById(id);
-const el = { scales: $('scales'), low: $('low'), high: $('high'), speed: $('speed'), volume: $('volume') };
+const el = { scales: $('scales'), speed: $('speed'), volume: $('volume') };
 
 const setup = new Setup();
 const keyboard = new Keyboard($('keyboard'));
@@ -64,6 +66,15 @@ const recital = new Recital({
     onOutside: (root, edge) => readout.say(OUTSIDE[edge](midiToNoteName(root)), 'warn'),
   },
 });
+const picker = new NotePicker($('note-picker'));
+const fields = Object.fromEntries(Object.entries(ENDS).map(([end, title]) => [end, new NoteField($(end), {
+  picker,
+  title,
+  onChange: (midi) => {
+    setup[end] = midi;
+    settingsChanged();
+  },
+})]));
 const playButton = new PlayButton($('play'), { onPlay: () => recital.play(), onStop: () => recital.stop() });
 
 let news = null; // why it stopped by itself, see recital.js
@@ -116,10 +127,7 @@ function settingsChanged() {
 }
 
 function showRange() {
-  for (const end of ['low', 'high']) {
-    el[end].value = String(setup[end] ?? '');
-    el[end].disabled = setup.scaleId === null;
-  }
+  for (const end of Object.keys(ENDS)) fields[end].note = setup[end];
 }
 
 function bindScales() {
@@ -141,17 +149,6 @@ function bindScales() {
       settingsChanged();
     },
   });
-}
-
-function bindRange() {
-  for (const end of ['low', 'high']) {
-    fillNoteSelect(el[end]);
-    el[end].addEventListener('change', () => {
-      setup[end] = Number(el[end].value);
-      settingsChanged();
-    });
-  }
-  showRange();
 }
 
 function bindDirection() {
@@ -180,7 +177,7 @@ function bindSliders() {
 }
 
 function bindSettings() {
-  const dialog = new SettingsDialog($('settings'), setup.ranges, (changed) => {
+  const dialog = new SettingsDialog($('settings'), { ranges: setup.ranges, picker }, (changed) => {
     if (!changed.includes(setup.scaleId)) return;
     setup.useDefaultRange();
     showRange();
@@ -226,7 +223,7 @@ function tell(newNews) {
 
 keyboard.bindPress({ onDown: keyDown, onUp: keyUp });
 bindScales();
-bindRange();
+showRange();
 bindDirection();
 bindSliders();
 bindSettings();
